@@ -4,6 +4,7 @@ import NavbarSection from "./components/NavbarSection";
 import FooterSection from "./components/FooterSection";
 import FloatingChatAI from "./components/FloatingChatAI";
 import repo from "../../utils/repo";
+import { useKonten, mapBerita } from "./useKonten";
 
 export default function BeritaPage() {
   const [sekolah, setSekolah] = useState(null);
@@ -13,7 +14,7 @@ export default function BeritaPage() {
   const [selectedBerita, setSelectedBerita] = useState(null);
 
   // Data Berita & Informasi Sekolah
-  const dataBerita = [
+  const dataBeritaStatis = [
     {
       id: "news-1",
       title:
@@ -98,6 +99,12 @@ export default function BeritaPage() {
         "Sekolah kembali menambahkan unit PC spesifikasi tinggi di laboratorium komputer serta alat diagnostik scanner mesin terbaru di workshop otomotif untuk memastikan pembelajaran praktik sesuai standar industri saat ini.",
     },
   ];
+
+  // Konten dinamis dari API; bila kosong dipakai data statis di atas
+  const kontenBerita = useKonten("berita");
+  const dataBerita = kontenBerita.length
+    ? kontenBerita.map(mapBerita)
+    : dataBeritaStatis;
 
   useEffect(() => {
     const fetchProfile = async () => {

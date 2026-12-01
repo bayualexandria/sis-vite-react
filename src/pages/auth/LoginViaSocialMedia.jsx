@@ -2,7 +2,6 @@ import { useState } from "react";
 import logoGoogle from "../../assets/images/logo-google.png";
 import { Navigate } from "react-router-dom";
 import { GoogleLogin, GoogleOAuthProvider } from "@react-oauth/google";
-import { jwtDecode } from "jwt-decode";
 import withReactContent from "sweetalert2-react-content";
 import Swal from "sweetalert2";
 import api from "../../utils/repositories";
@@ -31,16 +30,14 @@ function LoginViaSocialMedia() {
   const [user, setuser] = useState(false);
 
   const onSuccess = async (credentialResponse) => {
-    const user = jwtDecode(credentialResponse.credential);
-    const email = user.email;
-    const idGoogle = user.sub;
-    const nameGoogle = user.name;
-
     try {
+      // Server memverifikasi ID token Google sendiri; email/id tidak dikirim dari klien.
       let response = await api
-        .get(`/login-admin/google/${email}/${idGoogle}/${nameGoogle}`, {
-          withCredentials: true,
-        })
+        .post(
+          "auth/google/admin",
+          { credential: credentialResponse.credential },
+          { withCredentials: true },
+        )
         .then((res) => res.data);
       setLoading(true);
       setTimeout(() => {
@@ -61,10 +58,11 @@ function LoginViaSocialMedia() {
         return response;
       }, 900);
     } catch (error) {
-      if (error.response.data.status === 403) {
+      const pesan = error?.response?.data?.message;
+      if (pesan) {
         return templateModal.fire({
           icon: "error",
-          title: `${error.response.data.message}`,
+          title: `${pesan}`,
         });
       }
       console.error("Error during login:", error);

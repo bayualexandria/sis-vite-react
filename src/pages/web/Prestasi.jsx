@@ -5,6 +5,7 @@ import NavbarSection from "./components/NavbarSection";
 import FooterSection from "./components/FooterSection";
 import FloatingChatAI from "./components/FloatingChatAI";
 import repo from "../../utils/repo";
+import { useKonten, mapPrestasi } from "./useKonten";
 
 export default function PrestasiPage() {
   const [sekolah, setSekolah] = useState(null);
@@ -14,7 +15,7 @@ export default function PrestasiPage() {
   const [selectedPrestasi, setSelectedPrestasi] = useState(null);
 
   // Data Prestasi Sekolah & Siswa
-  const dataPrestasi = [
+  const dataPrestasiStatis = [
     {
       id: "pres-1",
       title:
@@ -101,6 +102,12 @@ export default function PrestasiPage() {
       penyelenggara: "Kementerian Lingkungan Hidup",
     },
   ];
+
+  // Konten dinamis dari API; bila kosong dipakai data statis di atas
+  const kontenPrestasi = useKonten("prestasi");
+  const dataPrestasi = kontenPrestasi.length
+    ? kontenPrestasi.map(mapPrestasi)
+    : dataPrestasiStatis;
 
   useEffect(() => {
     const fetchProfile = async () => {

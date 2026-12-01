@@ -147,6 +147,7 @@ export default function Absensi() {
       const dataQr = { nis: qr };
       const response = await fetch(`${repo}api/absensi`, {
         method: "POST",
+        credentials: "include",
         body: JSON.stringify(dataQr),
         headers: {
           "Content-Type": "application/json",

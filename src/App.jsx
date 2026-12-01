@@ -37,6 +37,11 @@ import {
   Kontak,
   Prestasi,
 } from "./pages/web/Index";
+import RekapAbsensi from "./pages/absensi/RekapAbsensi";
+import Penilaian from "./pages/penilaian/Penilaian";
+import Raport from "./pages/raport/Raport";
+import KontenWebsite from "./pages/konten/KontenWebsite";
+import Pembayaran from "./pages/pembayaran/Pembayaran";
 import PusatBantuan from "./pages/ppdb/pages/PusatBantuan";
 import StatusSeleksi from "./pages/ppdb/pages/StatusSeleksi";
 
@@ -110,7 +115,6 @@ function App() {
           </PrivateRoutePPDB>
         }
       />
-      <Route path="*" element={<PageNotFound />} />
 
       {/* Authentication */}
       <Route
@@ -150,6 +154,70 @@ function App() {
               allowedRoles={[ROLES.ADMIN, ROLES.GURU, ROLES.WALIKELAS]}
             >
               <Absensi />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Rekap Absensi - Admin, Wali Kelas, Guru */}
+      <Route
+        path="/absensi/rekap"
+        element={
+          <PrivateRoute>
+            <RoleRoute
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU, ROLES.WALIKELAS]}
+            >
+              <RekapAbsensi />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Penilaian dan nilai siswa - Admin, Wali Kelas, Guru */}
+      <Route
+        path="/penilaian"
+        element={
+          <PrivateRoute>
+            <RoleRoute
+              allowedRoles={[ROLES.ADMIN, ROLES.GURU, ROLES.WALIKELAS]}
+            >
+              <Penilaian />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Raport - Admin dan Wali Kelas */}
+      <Route
+        path="/raport"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.WALIKELAS]}>
+              <Raport />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Kelola konten website - Admin */}
+      <Route
+        path="/konten"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN]}>
+              <KontenWebsite />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Pembayaran siswa - Admin */}
+      <Route
+        path="/pembayaran"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN]}>
+              <Pembayaran />
             </RoleRoute>
           </PrivateRoute>
         }
@@ -323,6 +391,9 @@ function App() {
         }
       />
       {/* End Authorization */}
+
+      {/* Halaman tidak ditemukan (taruh paling bawah) */}
+      <Route path="*" element={<PageNotFound />} />
     </Routes>
   );
 }

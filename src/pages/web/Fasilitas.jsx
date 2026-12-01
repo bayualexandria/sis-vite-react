@@ -5,6 +5,7 @@ import NavbarSection from "./components/NavbarSection";
 import FooterSection from "./components/FooterSection";
 import FloatingChatAI from "./components/FloatingChatAI";
 import repo from "../../utils/repo";
+import { useKonten, mapFasilitas } from "./useKonten";
 
 export default function FasilitasPage() {
   const [sekolah, setSekolah] = useState(null);
@@ -14,7 +15,7 @@ export default function FasilitasPage() {
   const [selectedFasilitas, setSelectedFasilitas] = useState(null);
 
   // Data Fasilitas Sekolah
-  const dataFasilitas = [
+  const dataFasilitasStatis = [
     {
       id: "lab-komputer",
       title: "Laboratorium Komputer & Jaringan",
@@ -118,6 +119,12 @@ export default function FasilitasPage() {
         "Kapasitas 300+ Jamaah, Mukena/Sajadah Bersedia, AC & Kipas Angin",
     },
   ];
+
+  // Konten dinamis dari API; bila kosong dipakai data statis di atas
+  const kontenFasilitas = useKonten("fasilitas");
+  const dataFasilitas = kontenFasilitas.length
+    ? kontenFasilitas.map(mapFasilitas)
+    : dataFasilitasStatis;
 
   useEffect(() => {
     const fetchProfile = async () => {

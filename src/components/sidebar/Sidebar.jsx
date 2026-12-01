@@ -815,7 +815,16 @@ function Sidebar() {
               to="/absensi"
               label="Absensi"
               icon={icons.absensi}
-              active={isActive("/absensi")}
+              active={location.pathname === "/absensi"}
+              onClick={() => setMobileOpen(false)}
+            />
+
+            {/* Rekap Absensi */}
+            <MenuItem
+              to="/absensi/rekap"
+              label="Rekap Absensi"
+              icon={icons.absensi}
+              active={isActive("/absensi/rekap")}
               onClick={() => setMobileOpen(false)}
             />
 
@@ -826,6 +835,50 @@ function Sidebar() {
                 label="Guru Mata Pelajaran"
                 icon={icons.guruMapel}
                 active={isActive("/guru-mapel")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Penilaian */}
+            {(statusId === 1 || statusId === 2 || statusId === 3) && (
+              <MenuItem
+                to="/penilaian"
+                label="Penilaian"
+                icon={icons.guruMapel}
+                active={isActive("/penilaian")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Raport */}
+            {(statusId === 1 || statusId === 2) && (
+              <MenuItem
+                to="/raport"
+                label="Raport"
+                icon={icons.kelas}
+                active={isActive("/raport")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Pembayaran */}
+            {statusId === 1 && (
+              <MenuItem
+                to="/pembayaran"
+                label="Pembayaran"
+                icon={icons.siswa}
+                active={isActive("/pembayaran")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Konten website */}
+            {statusId === 1 && (
+              <MenuItem
+                to="/konten"
+                label="Konten Website"
+                icon={icons.sekolah}
+                active={isActive("/konten")}
                 onClick={() => setMobileOpen(false)}
               />
             )}

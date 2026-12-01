@@ -21,7 +21,7 @@ export default function GuruPage() {
       try {
         const [resSekolah, resGuru] = await Promise.all([
           axios.get(`${repo}api/profile-sekolah`),
-          api.get("/guru/"),
+          api.get("public/guru"),
         ]);
 
         const dataGuruMentah = resGuru.data?.data || resGuru.data || [];

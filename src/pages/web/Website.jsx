@@ -22,7 +22,7 @@ function Website() {
     try {
       const [resSekolah, resGuru] = await Promise.all([
         axios.get(`${repo}api/profile-sekolah`),
-        api.get("/guru/").catch(() => ({ data: { data: [] } })),
+        api.get("public/guru").catch(() => ({ data: { data: [] } })),
       ]);
 
       setSekolah(resSekolah.data?.data || null);
