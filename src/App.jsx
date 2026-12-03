@@ -46,6 +46,7 @@ import KontenWebsite from "./pages/konten/KontenWebsite";
 import Pembayaran from "./pages/pembayaran/Pembayaran";
 import AuditLogin from "./pages/audit/AuditLogin";
 import HariLibur from "./pages/absensi/HariLibur";
+import PortalSiswa from "./pages/siswa/PortalSiswa";
 import PusatBantuan from "./pages/ppdb/pages/PusatBantuan";
 import StatusSeleksi from "./pages/ppdb/pages/StatusSeleksi";
 
@@ -54,6 +55,7 @@ const ROLES = {
   ADMIN: "1",
   WALIKELAS: "2",
   GURU: "3",
+  SISWA: "4",
 };
 
 function App() {
@@ -144,7 +146,19 @@ function App() {
         path="/home"
         element={
           <PrivateRoute>
-            <Home />
+            <HomeRoute />
+          </PrivateRoute>
+        }
+      />
+
+      {/* Portal siswa - Hanya Siswa */}
+      <Route
+        path="/portal"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.SISWA]}>
+              <PortalSiswa />
+            </RoleRoute>
           </PrivateRoute>
         }
       />
@@ -477,6 +491,14 @@ function UnAthenticatedPPDB({ children }) {
     return children;
   }
   return <Navigate to="/ppdb/dashboard" replace={true} />;
+}
+
+// Siswa diarahkan ke portal siswa; peran lain ke dashboard.
+function HomeRoute() {
+  if (localStorage.getItem("id_user") === ROLES.SISWA) {
+    return <Navigate to="/portal" replace={true} />;
+  }
+  return <Home />;
 }
 
 /**

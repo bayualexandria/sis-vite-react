@@ -402,6 +402,8 @@ function Sidebar() {
         return "Wali Kelas";
       case 3:
         return "Guru";
+      case 4:
+        return "Siswa";
       default:
         return "Pengguna";
     }
@@ -824,14 +826,27 @@ function Sidebar() {
 
             <SectionLabel>Akademik</SectionLabel>
 
-            {/* Absensi */}
-            <MenuItem
-              to="/absensi"
-              label="Absensi"
-              icon={icons.absensi}
-              active={location.pathname === "/absensi"}
-              onClick={() => setMobileOpen(false)}
-            />
+            {/* Portal siswa */}
+            {statusId === 4 && (
+              <MenuItem
+                to="/portal"
+                label="Portal Siswa"
+                icon={icons.siswa}
+                active={isActive("/portal")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Absensi (pemindaian QR, bukan untuk siswa) */}
+            {statusId !== 4 && (
+              <MenuItem
+                to="/absensi"
+                label="Absensi"
+                icon={icons.absensi}
+                active={location.pathname === "/absensi"}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
 
             {/* Absensi Harian + input manual */}
             {(statusId === 1 || statusId === 2) && (
@@ -845,13 +860,15 @@ function Sidebar() {
             )}
 
             {/* Rekap Absensi */}
-            <MenuItem
-              to="/absensi/rekap"
-              label="Rekap Absensi"
-              icon={icons.absensi}
-              active={isActive("/absensi/rekap")}
-              onClick={() => setMobileOpen(false)}
-            />
+            {statusId !== 4 && (
+              <MenuItem
+                to="/absensi/rekap"
+                label="Rekap Absensi"
+                icon={icons.absensi}
+                active={isActive("/absensi/rekap")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
 
             {/* Guru Mata Pelajaran (Ditampilkan jika statusId 1, 3, atau jika NIP di data mapel sama dengan username) */}
             {(statusId === 1 || statusId === 3 || hasMatchingNip) && (
@@ -932,13 +949,13 @@ function Sidebar() {
               />
             )}
 
-            <MenuItem
+            {statusId === 1 && <MenuItem
               to="/profile-sekolah"
               label="Profile Sekolah"
               icon={icons.sekolah}
               active={isActive("/profile-sekolah")}
               onClick={() => setMobileOpen(false)}
-            />
+            />}
 
             {/* INFORMASI */}
 
