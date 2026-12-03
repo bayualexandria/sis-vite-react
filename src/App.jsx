@@ -28,6 +28,7 @@ import CalonSiswa from "./pages/calonsiswa/CalonSiswa";
 import DashboardPPDB from "./pages/ppdb/pages/DashboardPPDB";
 import { WebsitePPDB } from "./pages/ppdb/WebsitePPDB";
 import GetCalonSiswaByUsername from "./pages/calonsiswa/GetCalonSiswaByUsername";
+import PengaturanPPDB from "./pages/calonsiswa/PengaturanPPDB";
 import {
   GuruPage,
   Fasilitas,
@@ -38,10 +39,13 @@ import {
   Prestasi,
 } from "./pages/web/Index";
 import RekapAbsensi from "./pages/absensi/RekapAbsensi";
+import AbsensiHarian from "./pages/absensi/AbsensiHarian";
 import Penilaian from "./pages/penilaian/Penilaian";
 import Raport from "./pages/raport/Raport";
 import KontenWebsite from "./pages/konten/KontenWebsite";
 import Pembayaran from "./pages/pembayaran/Pembayaran";
+import AuditLogin from "./pages/audit/AuditLogin";
+import HariLibur from "./pages/absensi/HariLibur";
 import PusatBantuan from "./pages/ppdb/pages/PusatBantuan";
 import StatusSeleksi from "./pages/ppdb/pages/StatusSeleksi";
 
@@ -159,6 +163,18 @@ function App() {
         }
       />
 
+      {/* Absensi Harian + input manual - Admin, Wali Kelas */}
+      <Route
+        path="/absensi/harian"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN, ROLES.WALIKELAS]}>
+              <AbsensiHarian />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
       {/* Rekap Absensi - Admin, Wali Kelas, Guru */}
       <Route
         path="/absensi/rekap"
@@ -223,6 +239,30 @@ function App() {
         }
       />
 
+      {/* Hari libur - Admin */}
+      <Route
+        path="/hari-libur"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN]}>
+              <HariLibur />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      {/* Audit login - Admin */}
+      <Route
+        path="/audit-login"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN]}>
+              <AuditLogin />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
       {/* Calon Siswa */}
 
       <Route
@@ -233,6 +273,17 @@ function App() {
               allowedRoles={[ROLES.ADMIN, ROLES.GURU, ROLES.WALIKELAS]}
             >
               <CalonSiswa />
+            </RoleRoute>
+          </PrivateRoute>
+        }
+      />
+
+      <Route
+        path="/siswa-ppdb/pengaturan"
+        element={
+          <PrivateRoute>
+            <RoleRoute allowedRoles={[ROLES.ADMIN]}>
+              <PengaturanPPDB />
             </RoleRoute>
           </PrivateRoute>
         }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import api from "../../../utils/repositories"; // Sesuaikan path repository Anda
 import Main from "./components/Main";
+import { usePengaturanPPDB, formatTanggal } from "../usePengaturanPPDB";
 
 // Varian animasi untuk kontainer & item (Stagger effect)
 const containerVariants = {
@@ -38,7 +40,9 @@ export default function StatusSeleksi() {
   const [loading, setLoading] = useState(true);
   const [calonSiswa, setCalonSiswa] = useState({});
   const [pendaftaran, setPendaftaran] = useState({});
-  const [sudahLaporDiri, setSudahLaporDiri] = useState(false);
+  const [mengirimLapor, setMengirimLapor] = useState(false);
+  const { pengaturan } = usePengaturanPPDB();
+  const sudahLaporDiri = Boolean(pendaftaran?.lapor_diri_at);
 
   // ============================================================
   // USERNAME & FETCH DATA (Sesuai DashboardPPDB)
@@ -113,6 +117,25 @@ export default function StatusSeleksi() {
     getPendaftaran();
   }, [getUserData, getDataCalonSiswa, getPendaftaran]);
 
+  const handleLaporDiri = async () => {
+    setMengirimLapor(true);
+    try {
+      await api.post("ppdb/lapor-diri", {}, { withCredentials: true });
+      await getPendaftaran();
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "Lapor diri gagal",
+        text:
+          error?.response?.data?.message ||
+          "Terjadi kesalahan, silakan coba lagi.",
+        confirmButtonText: "Tutup",
+      });
+    } finally {
+      setMengirimLapor(false);
+    }
+  };
+
   // ============================================================
   // LOGIKA STATUS & TAHAPAN DINAMIS (Persis DashboardPPDB)
   // ============================================================
@@ -122,19 +145,15 @@ export default function StatusSeleksi() {
     Object.keys(calonSiswa).length > 0,
   );
 
-  const statusBerkasBackend = (
-    calonSiswa.status_berkas ||
-    calonSiswa.status ||
-    ""
-  ).toLowerCase();
-
-  const isVerifikasiPanitiaCompleted =
-    hasDataSiswa &&
-    (pendaftaran?.status_verifikasi === "Diverifikasi" ||
-      statusBerkasBackend.includes("diterima") ||
-      statusBerkasBackend.includes("selesai") ||
-      statusBerkasBackend.includes("verified") ||
-      calonSiswa.verifikasi_panitia_status === "completed");
+  // Alur seleksi:
+  //  - status_verifikasi: verifikasi berkas, data diri, dan data orang tua
+  //  - status_kelulusan : "Proses" setelah Diverifikasi (menunggu tes tatap muka),
+  //                       lalu "Lulus" atau "Tidak_lulus" sebagai hasil tes
+  const isVerifikasiOk = pendaftaran?.status_verifikasi === "Diverifikasi";
+  const hasilTes = pendaftaran?.status_kelulusan;
+  const isLulus = isVerifikasiOk && hasilTes === "Lulus";
+  const isTidakLulus = isVerifikasiOk && hasilTes === "Tidak_lulus";
+  const isMenungguTes = isVerifikasiOk && !isLulus && !isTidakLulus;
 
   const getStepStatus = (stepName) => {
     if (stepName === "Pendaftaran Akun") {
@@ -147,39 +166,18 @@ export default function StatusSeleksi() {
 
     if (stepName === "Verifikasi Berkas Panitia") {
       if (!hasDataSiswa) return "upcoming";
-      if (isVerifikasiPanitiaCompleted) {
-        return "completed";
-      }
-      return "current";
+      return isVerifikasiOk ? "completed" : "current";
     }
 
     if (stepName === "Tes Seleksi / Wawancara") {
-      if (!isVerifikasiPanitiaCompleted) return "upcoming";
-
-      if (
-        statusBerkasBackend.includes("lulus tes") ||
-        statusBerkasBackend.includes("wawancara selesai")
-      ) {
-        return "completed";
-      }
-
+      if (!isVerifikasiOk) return "upcoming";
+      if (isLulus) return "completed";
+      if (isTidakLulus) return "failed"; // alur berhenti di tahap ini
       return "current";
     }
 
     if (stepName === "Pengumuman Hasil Akhir") {
-      const isTesSeleksiCompleted =
-        statusBerkasBackend.includes("lulus tes") ||
-        statusBerkasBackend.includes("wawancara selesai");
-
-      if (!isTesSeleksiCompleted) return "upcoming";
-
-      if (
-        statusBerkasBackend.includes("diterima") ||
-        statusBerkasBackend.includes("lulus")
-      ) {
-        return "completed";
-      }
-      return "upcoming";
+      return isLulus ? "completed" : "upcoming";
     }
 
     return "upcoming";
@@ -213,14 +211,17 @@ export default function StatusSeleksi() {
     5,
   );
 
-  const isDiterima =
-    statusBerkasBackend.includes("diterima") ||
-    statusBerkasBackend.includes("lulus") ||
-    pendaftaran?.status_verifikasi === "Diverifikasi";
+  const isDiterima = isLulus;
 
-  const isDitolak =
-    statusBerkasBackend.includes("ditolak") ||
-    statusBerkasBackend.includes("tidak lolos");
+  const statusBanner = isLulus
+    ? { kelas: "bg-emerald-600", ikon: "ok", judul: "SELAMAT! ANDA DINYATAKAN LULUS SELEKSI" }
+    : isTidakLulus
+      ? { kelas: "bg-rose-600", ikon: "tolak", judul: "BELUM LOLOS TES SELEKSI / WAWANCARA" }
+      : pendaftaran?.status_verifikasi === "Ditolak"
+        ? { kelas: "bg-rose-600", ikon: "tolak", judul: "VERIFIKASI BERKAS DITOLAK" }
+        : isMenungguTes
+          ? { kelas: "bg-blue-600", ikon: "tunggu", judul: "BERKAS TERVERIFIKASI, MENUNGGU TES TATAP MUKA" }
+          : { kelas: "bg-amber-500", ikon: "tunggu", judul: "BERKAS DALAM PROSES VERIFIKASI" };
 
   return (
     <Main>
@@ -271,6 +272,7 @@ export default function StatusSeleksi() {
               {stepsList.map((step, idx) => {
                 const isCompleted = step.status === "completed";
                 const isCurrent = step.status === "current";
+                const isFailed = step.status === "failed";
 
                 return (
                   <motion.div
@@ -278,7 +280,9 @@ export default function StatusSeleksi() {
                     variants={itemVariants}
                     whileHover={{ y: -4, transition: { duration: 0.2 } }}
                     className={`p-4 rounded-2xl border flex flex-col items-center text-center justify-between gap-3 transition-colors ${
-                      isCurrent
+                      isFailed
+                        ? "bg-rose-50/50 border-rose-500 ring-2 ring-rose-500/10 shadow-xs"
+                        : isCurrent
                         ? "bg-blue-50/50 border-blue-600 ring-2 ring-blue-600/10 shadow-xs"
                         : isCompleted
                           ? "bg-emerald-50/30 border-emerald-300"
@@ -287,14 +291,18 @@ export default function StatusSeleksi() {
                   >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                        isCompleted
+                        isFailed
+                          ? "bg-rose-600 text-white shadow-xs"
+                          : isCompleted
                           ? "bg-emerald-600 text-white shadow-xs"
                           : isCurrent
                             ? "bg-blue-600 text-white shadow-xs"
                             : "bg-slate-200 text-slate-400"
                       }`}
                     >
-                      {isCompleted ? (
+                      {isFailed ? (
+                        <XCircle className="w-5 h-5" />
+                      ) : isCompleted ? (
                         <CheckCircle2 className="w-5 h-5" />
                       ) : isCurrent ? (
                         <Clock className="w-4 h-4 animate-spin" />
@@ -322,17 +330,15 @@ export default function StatusSeleksi() {
           >
             {/* Banner Status Header */}
             <div
-              className={`px-6 py-5 flex items-center gap-3.5 ${
-                isDiterima
-                  ? "bg-emerald-600 text-white"
-                  : isDitolak
-                    ? "bg-rose-600 text-white"
-                    : "bg-amber-500 text-white"
-              }`}
+              className={`px-6 py-5 flex items-center gap-3.5 text-white ${statusBanner.kelas}`}
             >
-              {isDiterima && <CheckCircle2 className="w-8 h-8 shrink-0" />}
-              {isDitolak && <XCircle className="w-8 h-8 shrink-0" />}
-              {!isDiterima && !isDitolak && (
+              {statusBanner.ikon === "ok" && (
+                <CheckCircle2 className="w-8 h-8 shrink-0" />
+              )}
+              {statusBanner.ikon === "tolak" && (
+                <XCircle className="w-8 h-8 shrink-0" />
+              )}
+              {statusBanner.ikon === "tunggu" && (
                 <Clock className="w-8 h-8 shrink-0" />
               )}
               <div>
@@ -340,11 +346,7 @@ export default function StatusSeleksi() {
                   Status Hasil Seleksi
                 </p>
                 <h2 className="text-lg sm:text-xl font-extrabold tracking-tight">
-                  {isDiterima
-                    ? "SELAMAT! ANDA DINYATAKAN DITERIMA"
-                    : isDitolak
-                      ? "BELUM LOLOS SELEKSI TAHAP INI"
-                      : "BERKAS DALAM PROSES VERIFIKASI"}
+                  {statusBanner.judul}
                 </h2>
               </div>
             </div>
@@ -357,9 +359,8 @@ export default function StatusSeleksi() {
                     No. Pendaftaran / NISN
                   </span>
                   <span className="font-bold text-slate-900 text-base">
-                    {loading ? "Loading..." : user.username || "PPDB-2026-001"}{" "}
-                    / {calonSiswa.nisn || "0098765432"}
-                    {console.log(calonSiswa)}
+                    {loading ? "Loading..." : user.username || "-"} /{" "}
+                    {calonSiswa?.calon_siswa?.nisn || "-"}
                   </span>
                 </div>
 
@@ -370,18 +371,19 @@ export default function StatusSeleksi() {
                   <span className="font-bold text-slate-900 text-base">
                     {loading
                       ? "Loading..."
-                      : user.nama_lengkap || "Ahmad Rizky Pratama"}
+                      : calonSiswa?.calon_siswa?.nama_lengkap ||
+                        user.nama_lengkap ||
+                        "-"}
                   </span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
                   <span className="text-xs text-slate-400 block font-medium">
-                    Sekolah Tujuan & Jalur
+                    Tahun Ajaran
                   </span>
                   <span className="font-bold text-blue-700 flex items-center gap-1.5 mt-0.5 text-sm sm:text-base">
                     <Award className="w-4 h-4 shrink-0" />
-                    {calonSiswa.sekolah_tujuan || "SMA Negeri 1"} — Jalur{" "}
-                    {calonSiswa.jalur_pendaftaran || "Zonasi"}
+                    {pengaturan.tahun_ajaran}
                   </span>
                 </div>
 
@@ -390,9 +392,20 @@ export default function StatusSeleksi() {
                     Asal Sekolah
                   </span>
                   <span className="font-semibold text-slate-800 text-base">
-                    {calonSiswa.sekolah_asal || "SMP Negeri 2"}
+                    {calonSiswa?.calon_siswa?.sekolah_asal || "-"}
                   </span>
                 </div>
+
+                {pendaftaran?.catatan_verifikasi && (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 space-y-1 sm:col-span-2">
+                    <span className="text-xs text-slate-400 block font-medium">
+                      Catatan Panitia
+                    </span>
+                    <span className="font-medium text-slate-800 text-sm">
+                      {pendaftaran.catatan_verifikasi}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Keterangan Skor / Jarak */}
@@ -432,6 +445,52 @@ export default function StatusSeleksi() {
             </div>
           </motion.div>
 
+          {/* KARTU: INFORMASI TES TATAP MUKA (setelah berkas terverifikasi) */}
+          {isMenungguTes && (
+            <motion.div
+              initial={{ opacity: 0, y: 25 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.3 }}
+              className="bg-white border border-blue-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-3"
+            >
+              <h3 className="text-base font-bold text-slate-900">
+                Tes Seleksi / Wawancara Tatap Muka
+              </h3>
+              <p className="text-sm text-slate-600">
+                Berkas, data diri, dan data orang tua Anda sudah terverifikasi.
+                Langkah berikutnya adalah tes tatap muka. Unduh kartu peserta
+                di{" "}
+                <Link
+                  to="/ppdb/dashboard"
+                  className="font-semibold text-blue-700 underline"
+                >
+                  dashboard PPDB
+                </Link>{" "}
+                dan bawa saat tes.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <span className="text-xs text-slate-400 block font-medium">
+                    Jadwal
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {pengaturan.tanggal_tes
+                      ? `${formatTanggal(pengaturan.tanggal_tes)}${pengaturan.jam_tes ? `, ${pengaturan.jam_tes}` : ""}`
+                      : "Menunggu jadwal dari panitia"}
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                  <span className="text-xs text-slate-400 block font-medium">
+                    Lokasi
+                  </span>
+                  <span className="font-semibold text-slate-800">
+                    {pengaturan.lokasi_tes || "Menunggu informasi dari panitia"}
+                  </span>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
           {/* KARTU 3: INFORMASI DAFTAR ULANG (Khusus jika Diterima) */}
           {isDiterima && (
             <motion.div
@@ -447,10 +506,27 @@ export default function StatusSeleksi() {
                 </h3>
               </div>
 
+              {pendaftaran?.nis_siswa && (
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900">
+                  Akun siswa Anda sudah dibuat. Masuk di{" "}
+                  <Link to="/login" className="font-semibold underline">
+                    halaman login siswa
+                  </Link>{" "}
+                  dengan NIS <strong>{pendaftaran.nis_siswa}</strong> sebagai
+                  username dan kata sandi yang sama dengan akun PPDB Anda.
+                </div>
+              )}
+
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 font-medium">
-                <strong>Batas Akhir Lapor Diri:</strong> 30 Mei 2026, Pukul
-                23.59 WIT. Peserta yang tidak melakukan lapor diri dianggap
-                mengundurkan diri.
+                {pengaturan.batas_lapor_diri ? (
+                  <>
+                    <strong>Batas Akhir Lapor Diri:</strong>{" "}
+                    {formatTanggal(pengaturan.batas_lapor_diri)}. Peserta yang
+                    tidak melakukan lapor diri dianggap mengundurkan diri.
+                  </>
+                ) : (
+                  <>Jadwal lapor diri akan diinformasikan oleh panitia sekolah.</>
+                )}
               </div>
 
               <div className="text-xs sm:text-sm text-slate-600 space-y-2">
@@ -475,11 +551,14 @@ export default function StatusSeleksi() {
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.99 }}
                   type="button"
-                  onClick={() => setSudahLaporDiri(true)}
+                  onClick={handleLaporDiri}
+                  disabled={mengirimLapor}
                   className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
                 >
                   <FileCheck2 className="w-5 h-5" />
-                  Konfirmasi Lapor Diri Online Sekarang
+                  {mengirimLapor
+                    ? "Menyimpan..."
+                    : "Konfirmasi Lapor Diri Online Sekarang"}
                 </motion.button>
               )}
             </motion.div>

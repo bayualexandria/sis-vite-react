@@ -200,8 +200,8 @@ const getDataTableStyles = (isDarkMode) => ({
       color: isDarkMode ? "#cbd5e1" : "#475569",
       fontSize: "12px",
       fontWeight: "600",
-      textTransform: "uppercase",
-      letterSpacing: "0.04em",
+      textTransform: "none",
+      letterSpacing: "0",
       borderBottom: isDarkMode ? "1px solid #334155" : "1px solid #e2e8f0",
     },
   },
@@ -551,6 +551,61 @@ function CalonSiswa() {
       },
 
       {
+        name: "Hasil Tes",
+        cell: (row) => {
+          if (row?.status !== "Diverifikasi") return "-";
+          const peta = {
+            Lulus: [
+              "Lulus",
+              "border-emerald-200 bg-emerald-50 text-emerald-700",
+            ],
+            Tidak_lulus: [
+              "Tidak lulus",
+              "border-rose-200 bg-rose-50 text-rose-700",
+            ],
+          };
+          const [label, warna] = peta[row?.status_kelulusan] ?? [
+            "Menunggu tes",
+            "border-amber-200 bg-amber-50 text-amber-700",
+          ];
+          return (
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-medium ${warna}`}
+            >
+              {label}
+            </span>
+          );
+        },
+        width: "150px",
+      },
+
+      {
+        name: "NIS Siswa",
+        selector: (row) => row?.nis_siswa ?? "-",
+        sortable: true,
+        width: "130px",
+      },
+
+      {
+        name: "Lapor Diri",
+        cell: (row) =>
+          row?.status_kelulusan === "Lulus" ? (
+            row?.lapor_diri_at ? (
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                Sudah
+              </span>
+            ) : (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
+                Belum
+              </span>
+            )
+          ) : (
+            "-"
+          ),
+        width: "120px",
+      },
+
+      {
         name: "Aksi",
 
         cell: (row) => (
@@ -622,6 +677,15 @@ function CalonSiswa() {
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                   Kelola informasi dan data pendaftaran calon siswa baru.
                 </p>
+
+                {Number(localStorage.getItem("id_user")) === 1 && (
+                  <Link
+                    to="/siswa-ppdb/pengaturan"
+                    className="mt-3 inline-flex items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Atur jadwal PPDB
+                  </Link>
+                )}
               </div>
 
               {/* TOTAL SISWA */}

@@ -16,8 +16,10 @@ import {
 import Main from "./components/Main";
 import api from "../../../utils/repositories";
 import repo from "../../../utils/repo";
+import { usePengaturanPPDB } from "../usePengaturanPPDB";
 
 export default function FormulirPPDB() {
+  const { pengaturan } = usePengaturanPPDB();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -444,7 +446,7 @@ export default function FormulirPPDB() {
                   Formulir PPDB Online
                 </h1>
                 <p className="text-xs sm:text-sm text-blue-200">
-                  Tahun Ajaran 2026/2027
+                  Tahun Ajaran {pengaturan.tahun_ajaran}
                 </p>
               </div>
             </div>

@@ -239,7 +239,7 @@ function ShowDataSiswa({ kelasId, waliKelasId }) {
           color: "rgb(71 85 105)",
           fontSize: "12px",
           fontWeight: "700",
-          textTransform: "uppercase",
+          textTransform: "none",
           letterSpacing: "0.025em",
         },
       },

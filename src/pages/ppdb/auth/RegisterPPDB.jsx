@@ -23,6 +23,7 @@ import {
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import api from "../../../utils/repositories";
+import { usePengaturanPPDB } from "../usePengaturanPPDB";
 
 const toast = Swal.mixin({
   toast: true,
@@ -37,6 +38,7 @@ const toast = Swal.mixin({
 });
 
 export default function App() {
+  const { pengaturan, dibuka, pesan: pesanTutup } = usePengaturanPPDB();
   // Form State
   const [formData, setFormData] = useState({
     namaLengkap: "",
@@ -444,7 +446,7 @@ export default function App() {
           <div>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-500/30 border border-blue-400/40 text-blue-200 text-xs font-semibold rounded-full uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-              Pendaftaran Akun 2026/2027
+              Pendaftaran Akun {pengaturan.tahun_ajaran}
             </span>
             <h2 className="text-4xl font-extrabold mt-4 leading-tight tracking-tight">
               Bergabunglah Menjadi Bagian Dari Generasi Unggul.
@@ -585,7 +587,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="text-lg font-bold text-slate-900">PPDB Online</h1>
-              <p className="text-xs text-slate-500">Tahun Ajaran 2026/2027</p>
+              <p className="text-xs text-slate-500">Tahun Ajaran {pengaturan.tahun_ajaran}</p>
             </div>
           </div>
 
@@ -597,6 +599,12 @@ export default function App() {
               Isi formulir untuk mendaftarkan akun PPDB calon siswa.
             </p>
           </div>
+
+          {!dibuka && pesanTutup && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              {pesanTutup}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {/* 1. NAMA LENGKAP SISWA */}

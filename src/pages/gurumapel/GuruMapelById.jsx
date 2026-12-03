@@ -292,7 +292,7 @@ function GuruMapelById() {
           backgroundColor: "rgb(248 250 252)",
           fontSize: "12px",
           fontWeight: "700",
-          textTransform: "uppercase",
+          textTransform: "none",
           letterSpacing: "0.025em",
           color: "rgb(71 85 105)",
         },

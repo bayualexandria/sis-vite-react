@@ -19,9 +19,11 @@ import {
 import repo from "../../utils/repo";
 import repoimages from "../../utils/repoimages";
 import FloatingChatAI from "../web/components/FloatingChatAI";
+import { usePengaturanPPDB, formatRentang } from "./usePengaturanPPDB";
 
 export const WebsitePPDB = () => {
   const [sekolah, setSekolah] = useState(null);
+  const { pengaturan } = usePengaturanPPDB();
   const [loading, setLoading] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false); // State untuk toggle menu mobile
 
@@ -347,9 +349,14 @@ export const WebsitePPDB = () => {
                   <div className="mt-3 flex items-center gap-3">
                     <CalendarDays className="text-blue-600" size={21} />
                     <div>
-                      <p className="font-bold text-slate-900">01 - 30 Juli</p>
+                      <p className="font-bold text-slate-900">
+                        {formatRentang(
+                          pengaturan.pendaftaran_mulai,
+                          pengaturan.pendaftaran_selesai,
+                        ) || "Segera diumumkan"}
+                      </p>
                       <p className="text-sm text-slate-500">
-                        Tahun {new Date().getFullYear()}
+                        Tahun Ajaran {pengaturan.tahun_ajaran}
                       </p>
                     </div>
                   </div>

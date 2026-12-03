@@ -12,6 +12,7 @@ import {
 import { QRCodeCanvas } from "qrcode.react";
 import api from "../../../utils/repositories"; // Sesuaikan path import api jika berbeda
 import repo from "../../../utils/repo"; // Sesuaikan path import repo jika berbeda
+import { usePengaturanPPDB, formatTanggal } from "../usePengaturanPPDB";
 
 export default function KartuUjianModal({
   isOpen,
@@ -21,6 +22,7 @@ export default function KartuUjianModal({
   pendaftaran,
 }) {
   const [pasFotoUrl, setPasFotoUrl] = useState(null);
+  const { pengaturan } = usePengaturanPPDB();
 
   // Ambil username dengan aman
   const username =
@@ -79,17 +81,17 @@ export default function KartuUjianModal({
 
   // Fallback data jika beberapa field dari API belum terisi
   const nomorPeserta =
-    pendaftaran?.nomor_pendaftaran || user?.username || "PPDB-2026-0001";
+    pendaftaran?.nomor_pendaftaran || user?.username || "-";
   const namaLengkap =
     calonSiswa?.calon_siswa?.nama_lengkap ||
     user?.nama_lengkap ||
-    "Nama Peserta";
+    "-";
   const nisn = calonSiswa?.calon_siswa?.nisn || "-";
   const asalSekolah = calonSiswa?.calon_siswa?.sekolah_asal || "-";
   const jalur =
     calonSiswa?.jalur_pendaftaran ||
     pendaftaran?.jalur ||
-    "Jalur Reguler / Prestasi";
+    "Reguler";
   const tempatLahir = calonSiswa?.calon_siswa?.ttl || "-";
 
   // Prioritaskan state pasFotoUrl yang diambil dari endpoint dokumen-persyaratan, fallback ke calonSiswa.foto_url
@@ -214,7 +216,7 @@ export default function KartuUjianModal({
                         KARTU TANDA PESERTA UJIAN
                       </h2>
                       <p className="text-xs text-slate-300">
-                        Tahun Ajaran 2026/2027
+                        Tahun Ajaran {pengaturan.tahun_ajaran}
                       </p>
                     </div>
                   </div>
@@ -309,7 +311,9 @@ export default function KartuUjianModal({
                           Jadwal Pelaksanaan
                         </p>
                         <p className="text-xs font-bold text-slate-800 mt-0.5">
-                          22 Mei 2026 • 08:00 WIT - Selesai
+                          {pengaturan.tanggal_tes
+                            ? `${formatTanggal(pengaturan.tanggal_tes)}${pengaturan.jam_tes ? ` • ${pengaturan.jam_tes} - Selesai` : ""}`
+                            : "Menunggu jadwal dari panitia"}
                         </p>
                       </div>
                     </div>
@@ -321,7 +325,8 @@ export default function KartuUjianModal({
                           Lokasi / Ruang Ujian
                         </p>
                         <p className="text-xs font-bold text-slate-800 mt-0.5">
-                          Ruang Lab Komputer 1 / Online
+                          {pengaturan.lokasi_tes ||
+                            "Menunggu informasi dari panitia"}
                         </p>
                       </div>
                     </div>

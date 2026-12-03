@@ -403,7 +403,7 @@ function ShowDataTrashSiswa({ dataSiswa }) {
           fontSize: "12px",
           fontWeight: "700",
           color: darkMode ? "#cbd5e1" : "#475569",
-          textTransform: "uppercase",
+          textTransform: "none",
           letterSpacing: "0.025em",
         },
       },

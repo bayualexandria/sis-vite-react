@@ -167,23 +167,21 @@ function StatCard({
   loading,
   icon: Icon,
   iconWrapper,
-  accent,
 }) {
+  const Wrapper = to ? Link : "div";
+  const wrapperProps = to ? { to } : {};
+
   return (
-    <Link
-      to={to}
-      className="
+    <Wrapper
+      {...wrapperProps}
+      className={`
         group relative overflow-hidden rounded-2xl
         border border-slate-200 bg-white p-5 shadow-sm
-        transition-all duration-300
-        hover:-translate-y-1 hover:shadow-xl
+        transition-shadow duration-200
         dark:border-slate-800 dark:bg-slate-900
-      "
+        ${to ? "hover:shadow-md" : ""}
+      `}
     >
-      <div
-        className={`absolute -right-8 -top-8 h-28 w-28 rounded-full opacity-10 ${accent}`}
-      />
-
       <div className="relative">
         <div className="flex items-start justify-between">
           <div
@@ -192,18 +190,19 @@ function StatCard({
             <Icon className="h-6 w-6" />
           </div>
 
-          <div
-            className="
-              flex h-8 w-8 items-center justify-center rounded-full
-              bg-slate-50 text-slate-400
-              transition-all
-              group-hover:bg-slate-900 group-hover:text-white
-              dark:bg-slate-800 dark:text-slate-400
-              dark:group-hover:bg-white dark:group-hover:text-slate-900
-            "
-          >
-            <Icons.ArrowRight className="h-4 w-4" />
-          </div>
+          {to && (
+            <div
+              className="
+                flex h-8 w-8 items-center justify-center rounded-full
+                bg-slate-50 text-slate-400
+                transition-colors
+                group-hover:bg-primary group-hover:text-white
+                dark:bg-slate-800 dark:text-slate-400
+              "
+            >
+              <Icons.ArrowRight className="h-4 w-4" />
+            </div>
+          )}
         </div>
 
         <div className="mt-6">
@@ -226,7 +225,7 @@ function StatCard({
           </p>
         </div>
       </div>
-    </Link>
+    </Wrapper>
   );
 }
 
@@ -685,11 +684,54 @@ function Home() {
 
   const loading = loadingGuru || loadingSiswa || loadingMapel;
 
+  /* =======================================================
+     PERAN, SAPAAN, DAN JALAN PINTAS
+  ======================================================= */
+
+  const idPeran = Number(localStorage.getItem("id_user"));
+  const isAdmin = idPeran === 1;
+  const namaPeran =
+    idPeran === 1
+      ? "Administrator"
+      : idPeran === 2
+        ? "Wali Kelas"
+        : idPeran === 3
+          ? "Guru"
+          : "Pengguna";
+
+  const sekarang = new Date();
+  const jam = sekarang.getHours();
+  const sapaan =
+    jam < 11
+      ? "Selamat pagi"
+      : jam < 15
+        ? "Selamat siang"
+        : jam < 18
+          ? "Selamat sore"
+          : "Selamat malam";
+  const tanggalHariIni = sekarang.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const jalanPintas = [
+    { to: "/absensi", label: "Absensi", desc: "Catat kehadiran siswa", roles: [1, 2, 3] },
+    { to: "/penilaian", label: "Penilaian", desc: "Input nilai siswa", roles: [1, 2, 3] },
+    { to: "/raport", label: "Raport", desc: "Lihat dan cetak raport", roles: [1, 2] },
+    { to: "/kelas", label: "Ruang Kelas", desc: "Kelola siswa per kelas", roles: [1, 2] },
+    { to: "/siswa-ppdb", label: "Siswa PPDB", desc: "Verifikasi calon siswa", roles: [1, 2] },
+    { to: "/pembayaran", label: "Pembayaran", desc: "Pantau pembayaran siswa", roles: [1] },
+    { to: "/konten", label: "Konten Website", desc: "Atur isi website sekolah", roles: [1] },
+    { to: "/audit-login", label: "Audit Login", desc: "Tinjau riwayat login", roles: [1] },
+  ].filter((item) => item.roles.includes(idPeran));
+
   const chartData = useMemo(
     () => [
-      { name: "Guru", total: guru, color: "#f97316" },
-      { name: "Siswa", total: siswa, color: "#84cc16" },
-      { name: "Mata Pelajaran", total: mapel, color: "#00A6F4" },
+      { name: "Guru", total: guru, color: "#0ea5e9" },
+      { name: "Siswa", total: siswa, color: "#6366f1" },
+      { name: "Mata Pelajaran", total: mapel, color: "#14b8a6" },
     ],
     [guru, siswa, mapel],
   );
@@ -701,32 +743,24 @@ function Home() {
       <div className="min-h-screen bg-slate-100 pt-[76px] dark:bg-slate-950 lg:ml-64">
         <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {/* HEADER */}
-          <div className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <div className="mb-3 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Sistem Informasi Sekolah
-                </span>
-              </div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                Dashboard
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                {tanggalHariIni}
+              </p>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
+                {sapaan}
               </h1>
               <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
-                Selamat datang kembali. Kelola data sekolah dengan mudah melalui
-                dashboard ini.
+                {isAdmin
+                  ? "Pantau data sekolah dan kelola administrasi dari satu tempat."
+                  : "Lihat jadwal pelajaran dan buka menu yang Anda perlukan."}
               </p>
             </div>
 
-            <div className="flex items-center gap-2 self-start rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 dark:border-emerald-900/60 dark:bg-emerald-950/40 sm:self-auto">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                Sistem Aktif
-              </span>
-            </div>
+            <span className="inline-flex items-center self-start rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary sm:self-auto">
+              {namaPeran}
+            </span>
           </div>
 
           {/* RINGKASAN DATA CARDS */}
@@ -744,50 +778,73 @@ function Home() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatCard
-                to="/guru"
+                to={isAdmin ? "/guru" : undefined}
                 title="Guru"
                 description="Jumlah guru yang terdaftar"
                 count={guru}
                 loading={loadingGuru}
                 icon={Icons.Users}
-                iconWrapper="bg-orange-50 text-orange-600 dark:bg-orange-950/40 dark:text-orange-400"
-                accent="bg-orange-500"
+                iconWrapper="bg-primary/10 text-primary"
               />
 
               <StatCard
-                to="/siswa"
+                to={isAdmin ? "/siswa" : undefined}
                 title="Siswa"
                 description="Jumlah siswa yang terdaftar"
                 count={siswa}
                 loading={loadingSiswa}
                 icon={Icons.Student}
-                iconWrapper="bg-lime-50 text-lime-600 dark:bg-lime-950/40 dark:text-lime-400"
-                accent="bg-lime-500"
+                iconWrapper="bg-primary/10 text-primary"
               />
 
               <StatCard
-                to="/mapel"
+                to={isAdmin ? "/mapel" : undefined}
                 title="Mata Pelajaran"
                 description="Mata pelajaran tersedia"
                 count={mapel}
                 loading={loadingMapel}
                 icon={Icons.Book}
-                iconWrapper="bg-indigo-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400"
-                accent="bg-sky-500"
+                iconWrapper="bg-primary/10 text-primary"
               />
 
               <StatCard
-                to="/jadwal"
-                title="Total Jadwal"
-                description="Total seluruh jadwal kelas aktif"
+                title="Jadwal Kelas Terpilih"
+                description="Jumlah jam pelajaran pada kelas yang dipilih"
                 count={jadwalList.length}
                 loading={loadingJadwalMapel}
                 icon={Icons.Calendar}
-                iconWrapper="bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400"
-                accent="bg-rose-500"
+                iconWrapper="bg-primary/10 text-primary"
               />
             </div>
           </section>
+
+          {/* JALAN PINTAS */}
+          {jalanPintas.length > 0 && (
+            <section className="mt-8">
+              <h2 className="mb-3 text-base font-semibold text-slate-900 dark:text-white">
+                Jalan pintas
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {jalanPintas.map((item) => (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs transition hover:border-primary/40 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:hover:border-primary/50"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">
+                        {item.label}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
+                        {item.desc}
+                      </span>
+                    </span>
+                    <Icons.ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:text-primary dark:text-slate-600" />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* =========================================================
               SECTION JADWAL PELAJARAN (TANPA IKON, SEJAJAR SEBARIS)
@@ -797,7 +854,7 @@ function Home() {
             <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 dark:border-slate-800 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="inline-block h-2 w-2 rounded-full bg-rose-500"></span>
+                  <span className="inline-block h-2 w-2 rounded-full bg-primary"></span>
                   Jadwal Pelajaran
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -825,16 +882,16 @@ function Home() {
                         onClick={() => setSelectedKelasId(k.id)}
                         className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
                           selectedKelasId === k.id
-                            ? "bg-rose-500 text-white shadow-md shadow-rose-500/20"
+                            ? "bg-primary text-white shadow-sm"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                         }`}
                       >
                         <span>{namaKelas}</span>
                         {namaJurusan && (
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[9px] uppercase font-bold tracking-wider ${
+                            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
                               selectedKelasId === k.id
-                                ? "bg-rose-600 text-white/90"
+                                ? "bg-white/20 text-white"
                                 : "bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
                             }`}
                           >
@@ -885,12 +942,12 @@ function Home() {
                     >
                       {/* KIRI: Badge Hari & Nama Mapel */}
                       <div className="flex items-center gap-3">
-                        <div className="flex h-8 w-14 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-[10px] font-bold text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+                        <div className="flex h-8 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[10px] font-bold text-primary">
                           {item?.hari || "Hari"}
                         </div>
 
                         <div>
-                          <h4 className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors">
+                          <h4 className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-primary transition-colors">
                             {item?.mapel?.nama_mapel ||
                               item?.nama_mapel ||
                               "Mata Pelajaran"}
@@ -955,15 +1012,6 @@ function Home() {
               />
             </div>
           </section>
-
-          {/* FOOTER */}
-          <div className="mt-8 flex flex-col gap-2 border-t border-slate-200 pt-5 text-xs text-slate-400 dark:border-slate-800 dark:text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-            <p>Sistem Informasi Sekolah</p>
-            <div className="flex items-center gap-1.5">
-              <Icons.Activity className="h-3.5 w-3.5" />
-              <span>Dashboard siap digunakan</span>
-            </div>
-          </div>
         </div>
       </div>
     </Main>

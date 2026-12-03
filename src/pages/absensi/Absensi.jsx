@@ -28,6 +28,49 @@ export default function Absensi() {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState("");
 
+  // Jenis absensi: "masuk" atau "pulang". Disimpan juga di ref karena
+  // callback pemindai QR dibuat sekali dan tidak melihat state terbaru.
+  const [jenis, setJenis] = useState("masuk");
+  const jenisRef = useRef("masuk");
+  const changeJenis = (nilai) => {
+    jenisRef.current = nilai;
+    setJenis(nilai);
+  };
+
+  // Hari Minggu / hari libur: tidak ada absensi
+  const [statusHari, setStatusHari] = useState({
+    ada_absensi: true,
+    alasan: "",
+  });
+
+  useEffect(() => {
+    let batal = false;
+
+    const muatStatusHari = async () => {
+      try {
+        const res = await fetch(`${repo}api/absensi/status-hari`, {
+          credentials: "include",
+        }).then((r) => r.json());
+        if (!batal && typeof res?.ada_absensi === "boolean") {
+          setStatusHari({
+            ada_absensi: res.ada_absensi,
+            alasan: res.alasan || "",
+          });
+        }
+      } catch {
+        // Gagal memuat status hari: biarkan server yang menolak saat pemindaian.
+      }
+    };
+
+    muatStatusHari();
+    const timer = setInterval(muatStatusHari, 5 * 60 * 1000);
+
+    return () => {
+      batal = true;
+      clearInterval(timer);
+    };
+  }, []);
+
   // Deteksi tema browser/OS secara otomatis (default mengikuti browser)
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined" && window.matchMedia) {
@@ -144,7 +187,7 @@ export default function Absensi() {
       setMessage("");
       setCameraError("");
 
-      const dataQr = { nis: qr };
+      const dataQr = { nis: qr, jenis: jenisRef.current };
       const response = await fetch(`${repo}api/absensi`, {
         method: "POST",
         credentials: "include",
@@ -164,7 +207,11 @@ export default function Absensi() {
 
       const siswaData = normalizeSiswa(data);
       if (!siswaData) {
-        throw new Error(response.message || "Data siswa tidak valid");
+        throw new Error(
+          typeof response.message === "string"
+            ? response.message
+            : "Data siswa tidak valid",
+        );
       }
 
       if (response.success === true) {
@@ -178,14 +225,17 @@ export default function Absensi() {
         );
       }
 
-      setMessage(responseData?.message || "Absensi berhasil dicatat");
+      setMessage(response.message || "Absensi berhasil dicatat");
       setMessageType("success");
 
       await Swal.fire({
         icon: "success",
-        title: "Absensi Berhasil",
+        title:
+          jenisRef.current === "pulang"
+            ? "Absen Pulang Berhasil"
+            : "Absen Masuk Berhasil",
         text:
-          responseData?.message ||
+          response.message ||
           `Kehadiran ${siswaData.nama} telah berhasil disimpan.`,
         background: isDark ? "#0f172a" : "#ffffff",
         color: isDark ? "#f8fafc" : "#0f172a",
@@ -536,7 +586,7 @@ export default function Absensi() {
                   isDark ? "text-slate-400" : "text-slate-500"
                 }`}
               >
-                Pindai QR Code pada kartu identitas siswa
+                Pindai QR Code pada kartu siswa untuk absen {jenis}
               </p>
             </div>
           </div>
@@ -569,6 +619,32 @@ export default function Absensi() {
                 isDark ? "bg-slate-800" : "bg-slate-200"
               }`}
             />
+
+            {/* Pilihan jenis absensi */}
+            <div
+              className={`flex rounded-xl border p-0.5 ${
+                isDark
+                  ? "border-slate-700 bg-slate-800/60"
+                  : "border-slate-200 bg-slate-100"
+              }`}
+            >
+              {["masuk", "pulang"].map((nilai) => (
+                <button
+                  key={nilai}
+                  type="button"
+                  onClick={() => changeJenis(nilai)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    jenis === nilai
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : isDark
+                        ? "text-slate-300 hover:text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {nilai === "masuk" ? "Masuk" : "Pulang"}
+                </button>
+              ))}
+            </div>
 
             {/* Status Kamera */}
             <div
@@ -641,6 +717,20 @@ export default function Absensi() {
           </div>
         </div>
       </header>
+
+      {!statusHari.ada_absensi && (
+        <div
+          className={`mx-4 mt-4 rounded-2xl border px-4 py-3 text-sm sm:mx-6 ${
+            isDark
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+              : "border-amber-200 bg-amber-50 text-amber-800"
+          }`}
+        >
+          <strong>Tidak ada absensi hari ini</strong>
+          {statusHari.alasan ? ` (${statusHari.alasan})` : ""}. Pemindaian
+          ditolak dan tidak ada HADIR maupun ALPA.
+        </div>
+      )}
 
       {/* MAIN CONTENT */}
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -1091,7 +1181,7 @@ export default function Absensi() {
                           isDark ? "text-slate-400" : "text-slate-500"
                         }`}
                       >
-                        Waktu Masuk
+                        {siswa?.jenis === "pulang" ? "Waktu Pulang" : "Waktu Masuk"}
                       </span>
                       <span
                         className={`mt-1.5 block text-sm font-bold font-mono tabular-nums ${

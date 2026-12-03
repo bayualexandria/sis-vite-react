@@ -189,6 +189,9 @@ function RekapAbsensi() {
               {namaKelas}
               {namaSemester ? ` - ${namaSemester}` : ""}
             </p>
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+              Hari Minggu dan hari libur tidak dihitung.
+            </p>
           </div>
 
           {/* Filter */}

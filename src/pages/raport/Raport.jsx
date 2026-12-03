@@ -322,6 +322,10 @@ function Raport() {
   );
 
   const infoKepalaSekolah = useMemo(() => {
+    const dariServer = detail?.penandatangan?.kepala_sekolah;
+    if (dariServer?.nama) {
+      return { nama: dariServer.nama, nip: dariServer.nip ?? "" };
+    }
     const dariProfil =
       profilSekolah?.kepala_sekolah ||
       profilSekolah?.nama_kepala_sekolah ||
@@ -343,9 +347,14 @@ function Raport() {
       ambilNamaGuru(dariProfil) || (kepsek ? ambilNamaGuru(kepsek) : "");
     const nip = nipProfil || (kepsek ? ambilNipGuru(kepsek) : "");
     return { nama, nip };
-  }, [profilSekolah, guruList]);
+  }, [detail, profilSekolah, guruList]);
 
   const infoWaliKelas = useMemo(() => {
+    const waliServer = detail?.penandatangan?.wali_kelas;
+    if (waliServer?.nama) {
+      return { nama: waliServer.nama, nip: waliServer.nip ?? "" };
+    }
+
     const targetKelasId = detail?.kelas_id ?? kelasId;
 
     const dariDetail =
@@ -1049,9 +1058,9 @@ function Raport() {
                         <p className="font-semibold underline">
                           {infoWaliKelas.nama || "( ______________________ )"}
                         </p>
-                        {infoWaliKelas.nip && (
+                        {infoWaliKelas.nama && (
                           <p className="mt-1 tabular-nums text-slate-700">
-                            NIP. {infoWaliKelas.nip}
+                            NIP. {infoWaliKelas.nip || "-"}
                           </p>
                         )}
                       </div>
@@ -1061,9 +1070,9 @@ function Raport() {
                           {infoKepalaSekolah.nama ||
                             "( ______________________ )"}
                         </p>
-                        {infoKepalaSekolah.nip && (
+                        {infoKepalaSekolah.nama && (
                           <p className="mt-1 tabular-nums text-slate-700">
-                            NIP. {infoKepalaSekolah.nip}
+                            NIP. {infoKepalaSekolah.nip || "-"}
                           </p>
                         )}
                       </div>

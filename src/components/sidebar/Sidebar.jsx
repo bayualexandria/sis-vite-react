@@ -230,7 +230,7 @@ function MenuItem({ to, label, icon, active, onClick }) {
 
         ${
           active
-            ? "bg-primary text-white shadow-lg shadow-primary/20"
+            ? "bg-primary/10 font-semibold text-primary dark:bg-primary/15"
             : `
               text-slate-600
               hover:bg-slate-100
@@ -252,7 +252,7 @@ function MenuItem({ to, label, icon, active, onClick }) {
 
           ${
             active
-              ? "bg-white/15 text-white"
+              ? "bg-primary text-white shadow-sm"
               : `
                 bg-slate-100
                 text-slate-500
@@ -279,11 +279,19 @@ function MenuItem({ to, label, icon, active, onClick }) {
             ml-auto
             h-1.5 w-1.5
             rounded-full
-            bg-white
+            bg-primary
           "
         />
       )}
     </Link>
+  );
+}
+
+function SectionLabel({ children }) {
+  return (
+    <p className="px-3 pb-1 pt-4 text-xs font-semibold text-slate-400 dark:text-slate-500">
+      {children}
+    </p>
   );
 }
 
@@ -587,12 +595,9 @@ function Sidebar() {
             <div className="min-w-0">
               <p
                 className="
-                  text-[10px]
-                  font-bold
-                  uppercase
-                  tracking-wider
-                  text-slate-400
-                  dark:text-slate-500
+                  text-xs
+                  font-semibold
+                  text-primary
                 "
               >
                 {getRole()}
@@ -607,7 +612,12 @@ function Sidebar() {
                   text-slate-700
                   dark:text-slate-200
                 "
-              ></p>
+              >
+                {String(localStorage.getItem("username") ?? "").replace(
+                  /["']/g,
+                  "",
+                )}
+              </p>
             </div>
           </div>
         </div>
@@ -620,10 +630,8 @@ function Sidebar() {
           <p
             className="
               mb-3 px-3
-              text-[10px]
-              font-bold
-              uppercase
-              tracking-[0.15em]
+              text-xs
+              font-semibold
               text-slate-400
               dark:text-slate-500
             "
@@ -641,6 +649,10 @@ function Sidebar() {
               active={isActive("/home")}
               onClick={() => setMobileOpen(false)}
             />
+
+            {(statusId === 1 || statusId === 2) && (
+              <SectionLabel>Data sekolah</SectionLabel>
+            )}
 
             {/* ==================================================
                 MASTER DATA
@@ -810,6 +822,8 @@ function Sidebar() {
               />
             )}
 
+            <SectionLabel>Akademik</SectionLabel>
+
             {/* Absensi */}
             <MenuItem
               to="/absensi"
@@ -818,6 +832,17 @@ function Sidebar() {
               active={location.pathname === "/absensi"}
               onClick={() => setMobileOpen(false)}
             />
+
+            {/* Absensi Harian + input manual */}
+            {(statusId === 1 || statusId === 2) && (
+              <MenuItem
+                to="/absensi/harian"
+                label="Absensi Harian"
+                icon={icons.absensi}
+                active={isActive("/absensi/harian")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
 
             {/* Rekap Absensi */}
             <MenuItem
@@ -861,6 +886,19 @@ function Sidebar() {
               />
             )}
 
+            {statusId === 1 && <SectionLabel>Administrasi</SectionLabel>}
+
+            {/* Hari libur */}
+            {statusId === 1 && (
+              <MenuItem
+                to="/hari-libur"
+                label="Hari Libur"
+                icon={icons.home}
+                active={isActive("/hari-libur")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
             {/* Pembayaran */}
             {statusId === 1 && (
               <MenuItem
@@ -879,6 +917,17 @@ function Sidebar() {
                 label="Konten Website"
                 icon={icons.sekolah}
                 active={isActive("/konten")}
+                onClick={() => setMobileOpen(false)}
+              />
+            )}
+
+            {/* Audit login */}
+            {statusId === 1 && (
+              <MenuItem
+                to="/audit-login"
+                label="Audit Login"
+                icon={icons.guru}
+                active={isActive("/audit-login")}
                 onClick={() => setMobileOpen(false)}
               />
             )}

@@ -736,7 +736,7 @@ function KartuTandaSiswa({ siswa }) {
                             fontSize: "10px",
                             fontWeight: 500,
                             letterSpacing: "2px",
-                            textTransform: "uppercase",
+                            textTransform: "none",
                           }}
                         >
                           Kartu Identitas

@@ -147,8 +147,19 @@ function GetCalonSiswaByUsername() {
   const [catatanVerifikasi, setCatatanVerifikasi] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  // State untuk modal hasil tes seleksi / wawancara
+  const [isHasilModalOpen, setIsHasilModalOpen] = useState(false);
+  const [hasilTes, setHasilTes] = useState("Proses");
+  const [submittingHasil, setSubmittingHasil] = useState(false);
+
   const { username } = useParams();
   const navigate = useNavigate();
+
+  const statusVerifikasiSaatIni =
+    siswa?.pendaftaran?.status_verifikasi || "Pending";
+  const statusKelulusanSaatIni =
+    siswa?.pendaftaran?.status_kelulusan || "Proses";
+  const nisSiswa = siswa?.pendaftaran?.nis_siswa;
 
   const dataSiswaByUsername = useCallback(async () => {
     try {
@@ -183,11 +194,14 @@ function GetCalonSiswaByUsername() {
 
   // Handler buka modal verifikasi
   const handleOpenVerifModal = () => {
-    setStatusVerifikasi(
-      siswa?.status || siswa?.status_pendaftaran || "Pending",
-    );
-    setCatatanVerifikasi(siswa?.catatan_verifikasi || "");
+    setStatusVerifikasi(statusVerifikasiSaatIni);
+    setCatatanVerifikasi(siswa?.pendaftaran?.catatan_verifikasi || "");
     setIsVerifModalOpen(true);
+  };
+
+  const handleOpenHasilModal = () => {
+    setHasilTes(statusKelulusanSaatIni);
+    setIsHasilModalOpen(true);
   };
 
   const formData = new FormData();
@@ -202,7 +216,12 @@ function GetCalonSiswaByUsername() {
       await api.patch(`siswa-ppdb/pendaftaran/${username}`, formData);
 
       setIsVerifModalOpen(false);
-      navigate("/siswa-ppdb");
+      if (statusVerifikasi === "Ditolak") {
+        // Data formulir dihapus saat ditolak, jadi kembali ke daftar.
+        navigate("/siswa-ppdb");
+      } else {
+        await dataSiswaByUsername();
+      }
     } catch (error) {
       console.log("Gagal mengupdate verifikasi:", error.response);
       alert(
@@ -213,6 +232,39 @@ function GetCalonSiswaByUsername() {
       setSubmitting(false);
     }
   };
+
+  // Handler simpan hasil tes. "Lulus" memindahkan data ke data siswa.
+  const handleSimpanHasil = async (e) => {
+    e.preventDefault();
+    try {
+      setSubmittingHasil(true);
+      const res = await api.patch(`siswa-ppdb/kelulusan/${username}`, {
+        status_kelulusan: hasilTes,
+      });
+      setIsHasilModalOpen(false);
+      alert(res.data?.message || "Hasil tes berhasil disimpan");
+      await dataSiswaByUsername();
+    } catch (error) {
+      alert(
+        error.response?.data?.message ||
+          "Terjadi kesalahan saat menyimpan hasil tes.",
+      );
+    } finally {
+      setSubmittingHasil(false);
+    }
+  };
+
+  const labelHasil = {
+    Proses: "Menunggu tes",
+    Lulus: "Lulus",
+    Tidak_lulus: "Tidak lulus",
+  };
+  const warnaBadge = (jenis) =>
+    jenis === "ok"
+      ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
+      : jenis === "tolak"
+        ? "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400"
+        : "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400";
 
   return (
     <Main>
@@ -276,33 +328,60 @@ function GetCalonSiswaByUsername() {
                     <p className="text-xs font-mono text-slate-400 mt-1">
                       NISN: {siswa.calon_siswa?.nisn || "Belum diisi"}
                     </p>
-                    <div className="mt-3 inline-block">
+                    <div className="mt-3 flex flex-col items-center gap-1.5">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                          (siswa.status || siswa.status_pendaftaran) ===
-                            "Diverifikasi" ||
-                          (siswa.status || siswa.status_pendaftaran) ===
-                            "Diterima"
-                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400"
-                            : (siswa.status || siswa.status_pendaftaran) ===
-                                "Ditolak"
-                              ? "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400"
-                              : "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400"
-                        }`}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${warnaBadge(
+                          statusVerifikasiSaatIni === "Diverifikasi"
+                            ? "ok"
+                            : statusVerifikasiSaatIni === "Ditolak"
+                              ? "tolak"
+                              : "tunggu",
+                        )}`}
                       >
-                        Status:{" "}
-                        {siswa.status || siswa.status_pendaftaran || "Pending"}
+                        Verifikasi berkas: {statusVerifikasiSaatIni}
                       </span>
+
+                      {statusVerifikasiSaatIni === "Diverifikasi" && (
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${warnaBadge(
+                            statusKelulusanSaatIni === "Lulus"
+                              ? "ok"
+                              : statusKelulusanSaatIni === "Tidak_lulus"
+                                ? "tolak"
+                                : "tunggu",
+                          )}`}
+                        >
+                          Hasil tes: {labelHasil[statusKelulusanSaatIni]}
+                        </span>
+                      )}
                     </div>
 
-                    {/* Tombol Verifikasi */}
-                    <div className="mt-4">
+                    {/* Tombol aksi */}
+                    <div className="mt-4 space-y-2">
                       <button
                         onClick={handleOpenVerifModal}
-                        className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700"
+                        disabled={Boolean(nisSiswa)}
+                        className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        Verifikasi Pendaftaran
+                        Verifikasi Berkas
                       </button>
+
+                      {statusVerifikasiSaatIni === "Diverifikasi" &&
+                        !nisSiswa && (
+                          <button
+                            onClick={handleOpenHasilModal}
+                            className="w-full rounded-xl border border-sky-600 px-4 py-2.5 text-xs font-semibold text-sky-600 transition hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                          >
+                            Tetapkan Hasil Tes
+                          </button>
+                        )}
+
+                      {nisSiswa && (
+                        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          Sudah menjadi siswa dengan NIS{" "}
+                          <strong>{nisSiswa}</strong>
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -638,6 +717,79 @@ function GetCalonSiswaByUsername() {
           )}
 
           {/* =========================================================
+              MODAL HASIL TES SELEKSI / WAWANCARA
+          ========================================================= */}
+          {isHasilModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+              <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+                  <h3 className="font-bold text-slate-800 dark:text-white text-base">
+                    Hasil Tes Seleksi / Wawancara
+                  </h3>
+                  <button
+                    onClick={() => setIsHasilModalOpen(false)}
+                    className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                  >
+                    <Icons.Close className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={handleSimpanHasil}
+                  className="p-6 space-y-4 text-xs"
+                >
+                  <div>
+                    <label className="block text-slate-500 dark:text-slate-400 font-semibold mb-1.5">
+                      Hasil Tes
+                    </label>
+                    <select
+                      value={hasilTes}
+                      onChange={(e) => setHasilTes(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    >
+                      <option value="Proses">Menunggu tes (Proses)</option>
+                      <option value="Lulus">Lulus</option>
+                      <option value="Tidak_lulus">Tidak lulus</option>
+                    </select>
+                  </div>
+
+                  {hasilTes === "Lulus" && (
+                    <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      Data PPDB akan dipindahkan menjadi data siswa, NIS dibuat
+                      otomatis, dan email pemberitahuan dikirim. Setelah itu,
+                      masukkan siswa ke kelas lewat menu Kelas agar bisa login.
+                      Hasil ini tidak bisa diubah lagi.
+                    </p>
+                  )}
+                  {hasilTes === "Tidak_lulus" && (
+                    <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                      Alur pendaftaran calon siswa berhenti di tahap Tes
+                      Seleksi / Wawancara.
+                    </p>
+                  )}
+
+                  <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setIsHasilModalOpen(false)}
+                      className="rounded-xl bg-slate-200 px-4 py-2.5 font-semibold text-slate-700 transition hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingHasil}
+                      className="rounded-xl bg-sky-600 px-4 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:opacity-50"
+                    >
+                      {submittingHasil ? "Menyimpan..." : "Simpan Hasil"}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* =========================================================
               MODAL FORM VERIFIKASI
           ========================================================= */}
           {isVerifModalOpen && (
@@ -645,7 +797,7 @@ function GetCalonSiswaByUsername() {
               <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
                   <h3 className="font-bold text-slate-800 dark:text-white text-base">
-                    Form Verifikasi Pendaftaran
+                    Verifikasi Berkas dan Data Diri
                   </h3>
                   <button
                     onClick={() => setIsVerifModalOpen(false)}
@@ -673,6 +825,21 @@ function GetCalonSiswaByUsername() {
                       <option value="Ditolak">Ditolak</option>
                     </select>
                   </div>
+
+                  {statusVerifikasi === "Diverifikasi" && (
+                    <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                      Berkas, data diri, dan data orang tua dinyatakan lengkap.
+                      Calon siswa lanjut ke tes tatap muka (hasil tes
+                      berstatus Proses). Hasil tes ditetapkan lewat tombol
+                      Tetapkan Hasil Tes.
+                    </p>
+                  )}
+                  {statusVerifikasi === "Ditolak" && (
+                    <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+                      Menolak pendaftaran akan menghapus data formulir dan
+                      dokumen calon siswa.
+                    </p>
+                  )}
 
                   <div>
                     <label className="block text-slate-500 dark:text-slate-400 font-semibold mb-1.5">

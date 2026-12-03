@@ -14,6 +14,7 @@ import {
 import Main from "./components/Main";
 import api from "../../../utils/repositories";
 import KartuUjianModal from "./KartuUjianPPDB";
+import { usePengaturanPPDB, formatTanggal, formatRentang } from "../usePengaturanPPDB";
 
 export default function DashboardPPDB() {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export default function DashboardPPDB() {
   const [calonSiswa, setCalonSiswa] = useState({});
   const [pendaftaran, setPendaftaran] = useState({});
   const [showKartuModal, setShowKartuModal] = useState(false);
+  const { pengaturan } = usePengaturanPPDB();
 
   // ============================================================
   // USERNAME & FETCH DATA
@@ -112,11 +114,15 @@ export default function DashboardPPDB() {
     Object.keys(pendaftaran).length > 0,
   );
 
-  const statusBerkasBackend = (
-    calonSiswa.status_berkas ||
-    calonSiswa.status ||
-    ""
-  ).toLowerCase();
+  // Alur seleksi:
+  //  - status_verifikasi: verifikasi berkas, data diri, dan data orang tua
+  //  - status_kelulusan : "Proses" setelah Diverifikasi (menunggu tes tatap muka),
+  //                       lalu "Lulus" atau "Tidak_lulus" sebagai hasil tes
+  const isVerifikasiOk = pendaftaran?.status_verifikasi === "Diverifikasi";
+  const hasilTes = pendaftaran?.status_kelulusan;
+  const isLulus = isVerifikasiOk && hasilTes === "Lulus";
+  const isTidakLulus = isVerifikasiOk && hasilTes === "Tidak_lulus";
+  const isMenungguTes = isVerifikasiOk && !isLulus && !isTidakLulus;
 
   // Konfigurasi status verifikasi berdasarkan pendaftaran & keberadaan datanya
   const getVerificationConfig = () => {
@@ -133,41 +139,46 @@ export default function DashboardPPDB() {
 
     const statusVerifikasi = pendaftaran?.status_verifikasi || "Pending";
 
+    let text = "Verifikasi berkas: Pending";
     let badgeClass = "bg-amber-100 text-amber-800";
     let iconBgClass = "bg-amber-50 text-amber-600";
     let IconComponent = Clock;
+    let description = "Berkas, data diri, dan data orang tua sedang diperiksa panitia.";
 
-    if (statusVerifikasi === "Diverifikasi") {
-      badgeClass = "bg-emerald-100 text-emerald-800";
-      iconBgClass = "bg-emerald-50 text-emerald-600";
-      IconComponent = CheckCircle2;
-    } else if (statusVerifikasi === "Ditolak") {
+    if (statusVerifikasi === "Ditolak") {
+      text = "Verifikasi berkas ditolak";
       badgeClass = "bg-rose-100 text-rose-800";
       iconBgClass = "bg-rose-50 text-rose-600";
       IconComponent = AlertCircle;
+      description = "Silakan perbaiki dan isi ulang formulir pendaftaran Anda.";
+    } else if (isLulus) {
+      text = "Lulus seleksi";
+      badgeClass = "bg-emerald-100 text-emerald-800";
+      iconBgClass = "bg-emerald-50 text-emerald-600";
+      IconComponent = CheckCircle2;
+      description = "Selamat! Lihat halaman Status Seleksi untuk langkah berikutnya.";
+    } else if (isTidakLulus) {
+      text = "Tidak lulus tes seleksi";
+      badgeClass = "bg-rose-100 text-rose-800";
+      iconBgClass = "bg-rose-50 text-rose-600";
+      IconComponent = AlertCircle;
+      description = "Pendaftaran berhenti di tahap Tes Seleksi / Wawancara.";
+    } else if (isMenungguTes) {
+      text = "Berkas terverifikasi";
+      badgeClass = "bg-blue-100 text-blue-800";
+      iconBgClass = "bg-blue-50 text-blue-600";
+      IconComponent = CheckCircle2;
+      description = "Langkah berikutnya: tes seleksi / wawancara tatap muka.";
     }
 
-    return {
-      text: statusVerifikasi,
-      badgeClass: badgeClass,
-      iconBgClass: iconBgClass,
-      IconComponent: IconComponent,
-      description: pendaftaran?.catatan_verifikasi
-        ? `Catatan: ${pendaftaran.catatan_verifikasi}`
-        : "Berkas sedang ditinjau oleh panitia seleksi daerah.",
-    };
+    if (pendaftaran?.catatan_verifikasi) {
+      description = `Catatan: ${pendaftaran.catatan_verifikasi}`;
+    }
+
+    return { text, badgeClass, iconBgClass, IconComponent, description };
   };
 
   const verificationConfig = getVerificationConfig();
-
-  // Helper untuk mengecek apakah Verifikasi Berkas Panitia sudah selesai (completed)
-  const isVerifikasiPanitiaCompleted =
-    hasDataSiswa &&
-    (pendaftaran?.status_verifikasi === "Diverifikasi" ||
-      statusBerkasBackend.includes("diterima") ||
-      statusBerkasBackend.includes("selesai") ||
-      statusBerkasBackend.includes("verified") ||
-      calonSiswa.verifikasi_panitia_status === "completed");
 
   const getStepStatus = (stepName) => {
     if (stepName === "Pendaftaran Akun") {
@@ -180,74 +191,67 @@ export default function DashboardPPDB() {
 
     if (stepName === "Verifikasi Berkas Panitia") {
       if (!hasDataSiswa) return "upcoming";
-      if (isVerifikasiPanitiaCompleted) {
-        return "completed";
-      }
-      return "current";
+      return isVerifikasiOk ? "completed" : "current";
     }
 
     if (stepName === "Tes Seleksi / Wawancara") {
-      if (!isVerifikasiPanitiaCompleted) return "upcoming";
-
-      if (
-        statusBerkasBackend.includes("lulus tes") ||
-        statusBerkasBackend.includes("wawancara selesai")
-      ) {
-        return "completed";
-      }
-
+      if (!isVerifikasiOk) return "upcoming";
+      if (isLulus) return "completed";
+      if (isTidakLulus) return "failed"; // alur berhenti di tahap ini
       return "current";
     }
 
     if (stepName === "Pengumuman Hasil Akhir") {
-      const isTesSeleksiCompleted =
-        statusBerkasBackend.includes("lulus tes") ||
-        statusBerkasBackend.includes("wawancara selesai");
-
-      if (!isTesSeleksiCompleted) return "upcoming";
-
-      if (
-        statusBerkasBackend.includes("diterima") ||
-        statusBerkasBackend.includes("lulus")
-      ) {
-        return "completed";
-      }
-      return "upcoming";
+      return isLulus ? "completed" : "upcoming";
     }
 
     return "upcoming";
   };
 
   const studentData = {
-    jalur: calonSiswa.jalur_pendaftaran || "Jalur Reguler / Prestasi",
-    progres: hasDataSiswa ? calonSiswa.progres || 65 : 30,
+    jalur: calonSiswa.jalur_pendaftaran || "Pendaftaran Reguler",
+    progres: Math.round(
+      ([
+        "Pendaftaran Akun",
+        "Pengisian Biodata & Berkas",
+        "Verifikasi Berkas Panitia",
+        "Tes Seleksi / Wawancara",
+        "Pengumuman Hasil Akhir",
+      ].filter((nama) => getStepStatus(nama) === "completed").length /
+        5) *
+        100,
+    ),
   };
 
   const timelineSteps = [
     {
       title: "Pendaftaran Akun",
       status: getStepStatus("Pendaftaran Akun"),
-      date: "10 Mei 2026",
+      date: formatRentang(pengaturan.pendaftaran_mulai, pengaturan.pendaftaran_selesai) || "Jadwal menyusul",
     },
     {
       title: "Pengisian Biodata & Berkas",
       status: getStepStatus("Pengisian Biodata & Berkas"),
-      date: "12 Mei 2026",
+      date: pengaturan.pendaftaran_selesai
+        ? `Sampai ${formatTanggal(pengaturan.pendaftaran_selesai)}`
+        : "Jadwal menyusul",
     },
     {
       title: "Verifikasi Berkas Panitia",
       status: getStepStatus("Verifikasi Berkas Panitia"),
-      date: "14 - 18 Mei 2026",
+      date: pengaturan.pendaftaran_selesai
+        ? `Setelah ${formatTanggal(pengaturan.pendaftaran_selesai)}`
+        : "Jadwal menyusul",
     },
     {
       title: "Tes Seleksi / Wawancara",
       status: getStepStatus("Tes Seleksi / Wawancara"),
-      date: "22 Mei 2026",
+      date: formatTanggal(pengaturan.tanggal_tes) || "Jadwal menyusul",
     },
     {
       title: "Pengumuman Hasil Akhir",
       status: getStepStatus("Pengumuman Hasil Akhir"),
-      date: "30 Mei 2026",
+      date: formatTanggal(pengaturan.tanggal_pengumuman) || "Jadwal menyusul",
     },
   ];
 
@@ -266,7 +270,9 @@ export default function DashboardPPDB() {
               <h2 className="text-lg font-bold text-slate-900">
                 Dashboard Utama
               </h2>
-              <p className="text-xs text-slate-500">Tahun Ajaran 2026/2027</p>
+              <p className="text-xs text-slate-500">
+                Tahun Ajaran {pengaturan.tahun_ajaran}
+              </p>
             </div>
           </div>
 
@@ -295,9 +301,15 @@ export default function DashboardPPDB() {
                 Halo, {loading ? "Loading..." : user.nama_lengkap || "User"}! 👋
               </h3>
               <p className="text-sm text-blue-100/90 leading-relaxed">
-                {hasDataSiswa
-                  ? "Berkas pendaftaran Anda saat ini sedang dalam proses pemeriksaan oleh panitia PPDB. Pastikan untuk mengecek pengumuman secara berkala."
-                  : "Silakan lengkapi biodata dan unggah berkas pendaftaran Anda untuk melanjutkan proses seleksi."}
+                {!hasDataSiswa
+                  ? "Silakan lengkapi biodata dan unggah berkas pendaftaran Anda untuk melanjutkan proses seleksi."
+                  : isLulus
+                    ? "Selamat, Anda dinyatakan lulus seleksi. Buka halaman Status Seleksi untuk informasi NIS dan lapor diri."
+                    : isTidakLulus
+                      ? "Anda belum lolos tes seleksi / wawancara. Terima kasih sudah mengikuti PPDB."
+                      : isMenungguTes
+                        ? "Berkas Anda sudah terverifikasi. Unduh kartu peserta dan ikuti tes tatap muka sesuai jadwal."
+                        : "Berkas pendaftaran Anda saat ini sedang dalam proses pemeriksaan oleh panitia PPDB. Pastikan untuk mengecek pengumuman secara berkala."}
               </p>
             </div>
             <div className="absolute -bottom-10 -right-10 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
@@ -383,9 +395,15 @@ export default function DashboardPPDB() {
                 />
               </div>
               <p className="text-xs text-slate-500">
-                {hasDataSiswa
-                  ? "Langkah berikutnya: Verifikasi / Tes Seleksi"
-                  : "Langkah berikutnya: Isi Biodata & Berkas"}
+                {!hasDataSiswa
+                  ? "Langkah berikutnya: Isi Biodata & Berkas"
+                  : isLulus
+                    ? "Langkah berikutnya: Lapor Diri"
+                    : isTidakLulus
+                      ? "Alur pendaftaran selesai"
+                      : isMenungguTes
+                        ? "Langkah berikutnya: Tes Seleksi / Wawancara"
+                        : "Langkah berikutnya: Verifikasi Berkas"}
               </p>
             </motion.div>
           </div>
@@ -409,20 +427,25 @@ export default function DashboardPPDB() {
                 {timelineSteps.map((step, idx) => {
                   const isCompleted = step.status === "completed";
                   const isCurrent = step.status === "current";
+                  const isFailed = step.status === "failed";
 
                   return (
                     <div key={idx} className="relative flex items-start gap-4">
                       {/* Circle Dot Indicator */}
                       <div
                         className={`absolute -left-6 top-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center bg-white ${
-                          isCompleted
+                          isFailed
+                            ? "border-rose-500 text-rose-500"
+                            : isCompleted
                             ? "border-emerald-500 text-emerald-500"
                             : isCurrent
                               ? "border-blue-600 text-blue-600 ring-4 ring-blue-50"
                               : "border-slate-300 text-slate-300"
                         }`}
                       >
-                        {isCompleted ? (
+                        {isFailed ? (
+                          <AlertCircle className="w-4 h-4 fill-rose-500 text-white" />
+                        ) : isCompleted ? (
                           <CheckCircle2 className="w-4 h-4 fill-emerald-500 text-white" />
                         ) : (
                           <div
@@ -440,7 +463,9 @@ export default function DashboardPPDB() {
                         <div className="flex items-center justify-between">
                           <h4
                             className={`text-sm font-semibold ${
-                              isCurrent
+                              isFailed
+                                ? "text-rose-600 font-bold"
+                                : isCurrent
                                 ? "text-blue-600 font-bold"
                                 : "text-slate-800"
                             }`}
@@ -451,12 +476,18 @@ export default function DashboardPPDB() {
                             {step.date}
                           </span>
                         </div>
+                        {isFailed && (
+                          <p className="text-xs text-rose-700 mt-1 bg-rose-50/60 p-2.5 rounded-xl border border-rose-100">
+                            Anda belum lolos tes seleksi / wawancara. Alur
+                            pendaftaran berhenti di tahap ini.
+                          </p>
+                        )}
                         {isCurrent && (
                           <p className="text-xs text-slate-500 mt-1 bg-blue-50/60 p-2.5 rounded-xl border border-blue-100">
                             {step.title === "Pengisian Biodata & Berkas"
                               ? "Silakan lengkapi formulir biodata dan berkas pendaftaran Anda."
                               : step.title === "Tes Seleksi / Wawancara"
-                                ? "Silakan bersiap untuk mengikuti tahapan tes seleksi atau wawancara."
+                                ? "Berkas Anda terverifikasi. Bersiap mengikuti tes seleksi / wawancara tatap muka sesuai jadwal."
                                 : "Berkas Anda sedang dalam proses verifikasi tim administratif."}
                           </p>
                         )}
@@ -480,18 +511,20 @@ export default function DashboardPPDB() {
                 {/* 2. Update tombol Unduh Kartu Ujian */}
                 <button
                   onClick={() => setShowKartuModal(true)}
-                  disabled={!hasDataSiswa}
+                  disabled={!isVerifikasiOk}
                   className={`w-full py-3 px-4 font-medium text-xs rounded-xl flex items-center justify-center gap-2 transition-all shadow-md ${
-                    hasDataSiswa
+                    isVerifikasiOk
                       ? "bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
                       : "bg-slate-200 text-slate-400 cursor-not-allowed shadow-none"
                   }`}
                 >
                   <Download className="w-4 h-4" />
                   <span>
-                    {hasDataSiswa
+                    {isVerifikasiOk
                       ? "Unduh Kartu Ujian (PDF)"
-                      : "Lengkapi Biodata untuk Unduh"}
+                      : hasDataSiswa
+                        ? "Tersedia setelah berkas terverifikasi"
+                        : "Lengkapi Biodata untuk Unduh"}
                   </span>
                 </button>
               </div>
@@ -504,8 +537,18 @@ export default function DashboardPPDB() {
                   </h4>
                 </div>
                 <p className="text-xs text-amber-900/80 leading-relaxed">
-                  Batas akhir perbaikan berkas pendaftaran adalah tanggal{" "}
-                  <strong>18 Mei 2026</strong> jam 23:59 WIB.
+                  {pengaturan.pendaftaran_selesai ? (
+                    <>
+                      Pendaftaran PPDB ditutup pada{" "}
+                      <strong>
+                        {formatTanggal(pengaturan.pendaftaran_selesai)}
+                      </strong>
+                      . Pastikan seluruh berkas sudah lengkap sebelum tanggal
+                      tersebut.
+                    </>
+                  ) : (
+                    <>Jadwal PPDB akan diumumkan oleh panitia sekolah.</>
+                  )}
                 </p>
               </div>
             </div>

@@ -13,6 +13,7 @@ import {
 import { Link, Navigate } from "react-router-dom";
 import api from "../../../utils/repositories";
 import Swal from "sweetalert2";
+import { usePengaturanPPDB } from "../usePengaturanPPDB";
 
 const toast = Swal.mixin({
   toast: true,
@@ -52,6 +53,14 @@ const ErrorMessage = ({ message }) => {
 };
 
 export default function LoginPPDB() {
+  const { pengaturan } = usePengaturanPPDB();
+  const [lupaOpen, setLupaOpen] = useState(false);
+  const [lupaEmail, setLupaEmail] = useState("");
+  const [lupaLoading, setLupaLoading] = useState(false);
+  const [lupaPesan, setLupaPesan] = useState("");
+  const [infoReset] = useState(() =>
+    new URLSearchParams(window.location.search).get("reset"),
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -93,6 +102,25 @@ export default function LoginPPDB() {
         );
         setIsLoading(false);
       }
+    }
+  };
+
+  const handleLupa = async (e) => {
+    e.preventDefault();
+    setLupaLoading(true);
+    setLupaPesan("");
+    try {
+      const res = await api.post("auth/ppdb/forgot-password", {
+        email: lupaEmail.trim(),
+      });
+      setLupaPesan(res.data?.message || "Tautan reset sandi telah dikirim.");
+    } catch (err) {
+      setLupaPesan(
+        err?.response?.data?.message ||
+          "Gagal mengirim tautan reset. Silakan coba lagi.",
+      );
+    } finally {
+      setLupaLoading(false);
     }
   };
 
@@ -216,7 +244,7 @@ export default function LoginPPDB() {
         >
           <div>
             <span className="px-3 py-1 bg-blue-500/30 border border-blue-400/30 text-blue-200 text-xs font-semibold rounded-full uppercase tracking-wider">
-              Tahun Ajaran 2026/2027
+              Tahun Ajaran {pengaturan.tahun_ajaran}
             </span>
             <h2 className="text-4xl font-extrabold mt-4 leading-tight">
               Mulai Langkah Awal Masa Depan Cerah Bersama Kami.
@@ -268,7 +296,7 @@ export default function LoginPPDB() {
             </div>
             <div>
               <h1 className="text-lg font-bold text-slate-900">PPDB Online</h1>
-              <p className="text-xs text-slate-500">Tahun Ajaran 2026/2027</p>
+              <p className="text-xs text-slate-500">Tahun Ajaran {pengaturan.tahun_ajaran}</p>
             </div>
           </div>
 
@@ -281,6 +309,19 @@ export default function LoginPPDB() {
             </p>
             
           </div>
+
+          {infoReset === "berhasil" && (
+            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Sandi baru sudah dikirim ke email Anda. Masuk dengan nomor
+              registrasi dan sandi tersebut.
+            </div>
+          )}
+          {infoReset === "gagal" && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              Tautan reset tidak valid atau sudah kedaluwarsa. Ajukan ulang
+              lewat &quot;Lupa sandi?&quot;.
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Input Email */}
@@ -309,12 +350,13 @@ export default function LoginPPDB() {
                 <label className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
                   Kata Sandi
                 </label>
-                <a
-                  href="#forgot"
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors"
+                <button
+                  type="button"
+                  onClick={() => setLupaOpen((v) => !v)}
+                  className="text-xs font-medium text-blue-600 hover:text-blue-700 transition-colors cursor-pointer"
                 >
                   Lupa sandi?
-                </a>
+                </button>
               </div>
               <div className="relative">
                 <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400">
@@ -357,6 +399,39 @@ export default function LoginPPDB() {
               )}
             </motion.button>
           </form>
+
+          {lupaOpen && (
+            <form
+              onSubmit={handleLupa}
+              className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4"
+            >
+              <p className="text-sm font-semibold text-slate-800">
+                Reset kata sandi
+              </p>
+              <p className="text-xs text-slate-500">
+                Masukkan email yang Anda pakai saat mendaftar. Kami kirim
+                tautan untuk membuat sandi baru.
+              </p>
+              <input
+                type="email"
+                required
+                value={lupaEmail}
+                onChange={(e) => setLupaEmail(e.target.value)}
+                placeholder="email@contoh.com"
+                className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+              <button
+                type="submit"
+                disabled={lupaLoading}
+                className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-70 cursor-pointer"
+              >
+                {lupaLoading ? "Mengirim..." : "Kirim tautan reset"}
+              </button>
+              {lupaPesan && (
+                <p className="text-xs text-slate-600">{lupaPesan}</p>
+              )}
+            </form>
+          )}
 
           {/* Register Prompt */}
           <div className="text-center pt-2 border-t border-slate-100">
