@@ -126,12 +126,13 @@ function RekapAbsensi() {
     const total = rekap.reduce(
       (acc, r) => ({
         hadir: acc.hadir + r.hadir,
+        terlambat: acc.terlambat + (r.terlambat ?? 0),
         sakit: acc.sakit + r.sakit,
         izin: acc.izin + r.izin,
         alpa: acc.alpa + r.alpa,
         total: acc.total + r.total,
       }),
-      { hadir: 0, sakit: 0, izin: 0, alpa: 0, total: 0 },
+      { hadir: 0, terlambat: 0, sakit: 0, izin: 0, alpa: 0, total: 0 },
     );
     return { ...total, siswa: rekap.length };
   }, [rekap]);
@@ -143,6 +144,7 @@ function RekapAbsensi() {
         NIS: r.nis,
         Nama: r.nama,
         Hadir: r.hadir,
+        Terlambat: r.terlambat ?? 0,
         Sakit: r.sakit,
         Izin: r.izin,
         Alpa: r.alpa,
@@ -158,6 +160,7 @@ function RekapAbsensi() {
   const kartu = [
     { label: "Siswa", nilai: ringkasan.siswa, warna: "text-slate-700 dark:text-slate-200" },
     { label: "Hadir", nilai: ringkasan.hadir, warna: "text-emerald-600" },
+    { label: "Terlambat", nilai: ringkasan.terlambat, warna: "text-orange-600" },
     { label: "Sakit", nilai: ringkasan.sakit, warna: "text-amber-600" },
     { label: "Izin", nilai: ringkasan.izin, warna: "text-sky-600" },
     { label: "Alpa", nilai: ringkasan.alpa, warna: "text-rose-600" },
@@ -190,7 +193,7 @@ function RekapAbsensi() {
               {namaSemester ? ` - ${namaSemester}` : ""}
             </p>
             <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-              Hari Minggu dan hari libur tidak dihitung.
+              Hari Minggu dan hari libur tidak dihitung. Hadir sudah termasuk yang terlambat.
             </p>
           </div>
 
@@ -302,6 +305,7 @@ function RekapAbsensi() {
                     <th className="px-4 py-3">NIS</th>
                     <th className="px-4 py-3">Nama</th>
                     <th className="px-4 py-3 text-center">Hadir</th>
+                    <th className="px-4 py-3 text-center">Terlambat</th>
                     <th className="px-4 py-3 text-center">Sakit</th>
                     <th className="px-4 py-3 text-center">Izin</th>
                     <th className="px-4 py-3 text-center">Alpa</th>
@@ -312,7 +316,7 @@ function RekapAbsensi() {
                 <tbody className="text-slate-700 dark:text-slate-200">
                   {loading && (
                     <tr>
-                      <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                      <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
                         Memuat data...
                       </td>
                     </tr>
@@ -320,7 +324,7 @@ function RekapAbsensi() {
 
                   {!loading && tampil.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="px-4 py-10 text-center text-slate-400">
+                      <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
                         Tidak ada data absensi.
                       </td>
                     </tr>
@@ -338,6 +342,7 @@ function RekapAbsensi() {
                           <td className="px-4 py-3">{r.nis}</td>
                           <td className="px-4 py-3 font-medium">{r.nama}</td>
                           <td className="px-4 py-3 text-center text-emerald-600">{r.hadir}</td>
+                          <td className="px-4 py-3 text-center text-orange-600">{r.terlambat ?? 0}</td>
                           <td className="px-4 py-3 text-center text-amber-600">{r.sakit}</td>
                           <td className="px-4 py-3 text-center text-sky-600">{r.izin}</td>
                           <td className="px-4 py-3 text-center text-rose-600">{r.alpa}</td>

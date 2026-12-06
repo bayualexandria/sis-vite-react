@@ -237,19 +237,6 @@ function PengaturanPPDB() {
                     disabled={loading}
                   />
                 </div>
-                <div>
-                  <label className={labelClass} htmlFor="batas_lapor_diri">
-                    Batas lapor diri
-                  </label>
-                  <input
-                    id="batas_lapor_diri"
-                    type="date"
-                    className={inputClass}
-                    value={form.batas_lapor_diri}
-                    onChange={ubah("batas_lapor_diri")}
-                    disabled={loading}
-                  />
-                </div>
               </div>
             </div>
 

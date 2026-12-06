@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import api from "../../utils/repositories";
 import { useNavigate } from "react-router-dom";
+import { halamanLogin } from "../../utils/halamanLogin";
 
 const templateModalSuccess = withReactContent(Swal).mixin({
   customClass: {
@@ -123,6 +124,7 @@ function ChangePassword() {
           title: response.data?.message || "Password berhasil diubah",
         });
 
+        const loginTujuan = halamanLogin();
         setTimeout(async () => {
           localStorage.removeItem("username");
           localStorage.removeItem("id_user");
@@ -134,7 +136,7 @@ function ChangePassword() {
             console.error("Gagal menghapus access token:", logoutError);
           }
 
-          navigate("/login", { replace: true });
+          navigate(loginTujuan, { replace: true });
         }, 900);
       }
     } catch (err) {

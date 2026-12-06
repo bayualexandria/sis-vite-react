@@ -3,9 +3,11 @@ import { Navigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import api from "../../utils/repositories";
+import { halamanLogin, urlLogout } from "../../utils/halamanLogin";
 
 function PopUpLogout() {
   const [user, setUser] = useState(localStorage.getItem("username"));
+  const [tujuanLogin, setTujuanLogin] = useState("/login");
   const popUpLogoutButton = async () => {
     const templateModal = withReactContent(Swal).mixin({
       customClass: {
@@ -28,24 +30,29 @@ function PopUpLogout() {
       })
       .then(async (result) => {
         if (result.isConfirmed) {
-          await api.post(
-            `/logout-admin`,
-            {},
-            {
-              withCredentials: true,
-            },
-          );
+          try {
+            await api.post(
+              urlLogout(),
+              {},
+              {
+                withCredentials: true,
+              },
+            );
+          } catch (logoutError) {
+            console.error("Logout API error:", logoutError);
+          }
+          setTujuanLogin(halamanLogin());
           setUser(localStorage.removeItem("username"));
           localStorage.removeItem("id_user");
           localStorage.removeItem("is_logged_in");
-          return <Navigate to="/login" replace={true} />;
+          return true;
         }
         return true;
       });
   };
   return (
     <>
-      {user == null && <Navigate to="/login" replace={true} />}
+      {user == null && <Navigate to={tujuanLogin} replace={true} />}
       <button
         className="flex items-center gap-3 hover:text-slate-300 cursor-pointer"
         onClick={popUpLogoutButton}

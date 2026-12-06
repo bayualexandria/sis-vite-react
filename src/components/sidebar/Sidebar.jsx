@@ -909,7 +909,7 @@ function Sidebar() {
             {statusId === 1 && (
               <MenuItem
                 to="/hari-libur"
-                label="Hari Libur"
+                label="Pengaturan Absensi"
                 icon={icons.home}
                 active={isActive("/hari-libur")}
                 onClick={() => setMobileOpen(false)}
@@ -1034,8 +1034,8 @@ function Sidebar() {
 
           <nav className="space-y-1.5">
             <MenuItem
-              to="/profile"
-              label="Profile"
+              to={statusId === 4 ? "/change-password" : "/profile"}
+              label={statusId === 4 ? "Ganti Password" : "Profile"}
               icon={icons.profile}
               active={isActive("/profile")}
               onClick={() => setMobileOpen(false)}

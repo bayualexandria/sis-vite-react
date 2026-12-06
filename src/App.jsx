@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import "./App.css";
 import {
@@ -47,6 +47,7 @@ import Pembayaran from "./pages/pembayaran/Pembayaran";
 import AuditLogin from "./pages/audit/AuditLogin";
 import HariLibur from "./pages/absensi/HariLibur";
 import PortalSiswa from "./pages/siswa/PortalSiswa";
+import LoginSiswa from "./pages/auth/LoginSiswa";
 import PusatBantuan from "./pages/ppdb/pages/PusatBantuan";
 import StatusSeleksi from "./pages/ppdb/pages/StatusSeleksi";
 
@@ -128,6 +129,14 @@ function App() {
         element={
           <UnAthenticated>
             <Login />
+          </UnAthenticated>
+        }
+      />
+      <Route
+        path="/login-siswa"
+        element={
+          <UnAthenticated>
+            <LoginSiswa />
           </UnAthenticated>
         }
       />
@@ -466,8 +475,13 @@ function App() {
 // ---------------- Helper Components ----------------
 
 function PrivateRoute({ children }) {
+  const location = useLocation();
   const isLoggedIn = localStorage.getItem("is_logged_in") === "true";
-  return isLoggedIn ? children : <Navigate to="/login" replace />;
+  // Portal siswa memakai halaman login sendiri.
+  const loginTujuan = location.pathname.startsWith("/portal")
+    ? "/login-siswa"
+    : "/login";
+  return isLoggedIn ? children : <Navigate to={loginTujuan} replace />;
 }
 
 function PrivateRoutePPDB({ children }) {

@@ -46,6 +46,7 @@ const bulanIni = () => {
 
 const STATUS_ABSEN = {
   H: "bg-emerald-100 text-emerald-700",
+  T: "bg-orange-100 text-orange-700",
   S: "bg-amber-100 text-amber-700",
   I: "bg-sky-100 text-sky-700",
   A: "bg-rose-100 text-rose-700",
@@ -77,7 +78,14 @@ function Stat({ label, nilai, warna }) {
 }
 
 function PortalSiswa() {
-  const [tab, setTab] = useState("ringkasan");
+  const [tab, setTab] = useState(() => {
+    const awal = new URLSearchParams(window.location.search).get("tab");
+    return TABS.some((t) => t.id === awal) ? awal : "ringkasan";
+  });
+
+  // Pesan hasil pembayaran online dan tombol yang sedang diproses
+  const [infoBayar, setInfoBayar] = useState(null); // { jenis: "ok" | "error" | "info", teks }
+  const [membayar, setMembayar] = useState(null);
 
   // Satu cache per tab; { data, error, loading }
   const [state, setState] = useState({});
@@ -100,12 +108,51 @@ function PortalSiswa() {
     }
   }, []);
 
+  // Setelah kembali dari Midtrans (?order_id=...), cek statusnya lalu muat ulang tagihan.
+  useEffect(() => {
+    const orderId = new URLSearchParams(window.location.search).get("order_id");
+    if (!orderId) return;
+    window.history.replaceState({}, "", "/portal");
+
+    api
+      .post(`saya/pembayaran/online/${encodeURIComponent(orderId)}/sinkron`)
+      .then((res) => {
+        const status = res.data?.data?.status;
+        setInfoBayar({
+          jenis: status === "sukses" ? "ok" : status === "pending" ? "info" : "error",
+          teks: res.data?.message ?? "Status pembayaran diperbarui.",
+        });
+        muat("pembayaran", "saya/pembayaran");
+      })
+      .catch((err) =>
+        setInfoBayar({
+          jenis: "error",
+          teks: err?.response?.data?.message ?? "Gagal memeriksa status pembayaran.",
+        }),
+      );
+  }, [muat]);
+
   useEffect(() => {
     if (tab === "ringkasan") muat("ringkasan", "saya/ringkasan");
     if (tab === "jadwal") muat("jadwal", "saya/jadwal");
     if (tab === "nilai") muat("nilai", "saya/raport");
     if (tab === "pembayaran") muat("pembayaran", "saya/pembayaran");
   }, [tab, muat]);
+
+  const bayarOnline = async (tagihan) => {
+    setMembayar(tagihan.id);
+    setInfoBayar(null);
+    try {
+      const res = await api.post(`saya/pembayaran/${tagihan.id}/online`);
+      window.location.href = res.data.redirect_url;
+    } catch (err) {
+      setInfoBayar({
+        jenis: "error",
+        teks: err?.response?.data?.message ?? "Gagal memulai pembayaran online.",
+      });
+      setMembayar(null);
+    }
+  };
 
   useEffect(() => {
     if (tab === "absensi") muat("absensi", "saya/absensi", { bulan });
@@ -155,6 +202,20 @@ function PortalSiswa() {
             ))}
           </div>
 
+          {infoBayar && (
+            <div
+              className={`mb-4 rounded-lg border px-4 py-3 text-sm ${
+                infoBayar.jenis === "ok"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : infoBayar.jenis === "info"
+                    ? "border-sky-200 bg-sky-50 text-sky-700"
+                    : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+            >
+              {infoBayar.teks}
+            </div>
+          )}
+
           {aktif.error && (
             <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
               {aktif.error}
@@ -180,8 +241,9 @@ function PortalSiswa() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
                 <Stat label="Hadir" nilai={ringkasan.absensi?.hadir ?? 0} warna="text-emerald-600" />
+                <Stat label="Terlambat" nilai={ringkasan.absensi?.terlambat ?? 0} warna="text-orange-600" />
                 <Stat
                   label="Sakit / Izin"
                   nilai={(ringkasan.absensi?.sakit ?? 0) + (ringkasan.absensi?.izin ?? 0)}
@@ -265,6 +327,9 @@ function PortalSiswa() {
                 <div className="flex flex-wrap gap-2 text-xs font-medium">
                   <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
                     Hadir {state.absensi.data.ringkas.hadir}
+                  </span>
+                  <span className="rounded-full bg-orange-100 px-3 py-1 text-orange-700">
+                    Terlambat {state.absensi.data.ringkas.terlambat}
                   </span>
                   <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-700">
                     Sakit {state.absensi.data.ringkas.sakit}
@@ -362,18 +427,21 @@ function PortalSiswa() {
                 <Stat label="Lunas" nilai={state.pembayaran.data.ringkas.lunas} warna="text-emerald-600" />
                 <Stat label="Cicil" nilai={state.pembayaran.data.ringkas.cicil} warna="text-amber-600" />
                 <Stat label="Belum lunas" nilai={state.pembayaran.data.ringkas.belum_lunas} warna="text-rose-600" />
-                <Stat label="Total belum lunas" nilai={rupiah(state.pembayaran.data.ringkas.total_belum_lunas)} />
+                <Stat label="Sisa tagihan" nilai={rupiah(state.pembayaran.data.ringkas.total_belum_lunas)} />
               </div>
 
               <div className={`${cardClass} overflow-x-auto`}>
-                <table className="w-full min-w-[560px] text-left text-sm">
+                <table className="w-full min-w-[860px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                       <th className="px-3 py-2 font-medium">Jenis</th>
                       <th className="px-3 py-2 font-medium">Tahun ajaran</th>
-                      <th className="px-3 py-2 text-right font-medium">Nominal</th>
+                      <th className="px-3 py-2 text-right font-medium">Tagihan</th>
+                      <th className="px-3 py-2 text-right font-medium">Dibayar</th>
+                      <th className="px-3 py-2 text-right font-medium">Sisa</th>
                       <th className="px-3 py-2 font-medium">Status</th>
-                      <th className="px-3 py-2 font-medium">Tanggal bayar</th>
+                      <th className="px-3 py-2 font-medium">Terakhir bayar</th>
+                      <th className="px-3 py-2 font-medium">Aksi</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -384,11 +452,36 @@ function PortalSiswa() {
                           <td className="px-3 py-2 font-medium">{p.nama_jenis}</td>
                           <td className="px-3 py-2">{p.nama_tahun}</td>
                           <td className="px-3 py-2 text-right tabular-nums">{rupiah(p.nominal)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{rupiah(p.dibayar)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{rupiah(p.sisa)}</td>
                           <td className="px-3 py-2">
                             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${warna}`}>{label}</span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
                             {p.tanggal_pembayaran ? formatTanggal(p.tanggal_pembayaran, { day: "numeric", month: "short", year: "numeric" }) : "-"}
+                          </td>
+                          <td className="px-3 py-2">
+                            {state.pembayaran.data.midtrans_aktif && p.sisa > 0 ? (
+                              p.online_url ? (
+                                <a
+                                  href={p.online_url}
+                                  className="inline-block whitespace-nowrap rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-600"
+                                >
+                                  Lanjutkan pembayaran
+                                </a>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={membayar === p.id}
+                                  onClick={() => bayarOnline(p)}
+                                  className="whitespace-nowrap rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-700 disabled:opacity-60"
+                                >
+                                  {membayar === p.id ? "Memproses..." : "Bayar online"}
+                                </button>
+                              )
+                            ) : (
+                              <span className="text-xs text-slate-400">-</span>
+                            )}
                           </td>
                         </tr>
                       );

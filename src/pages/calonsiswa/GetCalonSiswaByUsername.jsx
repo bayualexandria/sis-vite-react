@@ -243,6 +243,11 @@ function GetCalonSiswaByUsername() {
       });
       setIsHasilModalOpen(false);
       alert(res.data?.message || "Hasil tes berhasil disimpan");
+      if (res.data?.nis) {
+        // Lulus: data PPDB diarsipkan, jadi halaman ini tidak ada lagi.
+        navigate("/siswa-ppdb");
+        return;
+      }
       await dataSiswaByUsername();
     } catch (error) {
       alert(

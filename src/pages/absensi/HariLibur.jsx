@@ -5,7 +5,7 @@ import Main from "../../components/Main/Main";
 import api from "../../utils/repositories";
 
 /* =========================================================
-   Hari libur (khusus admin)
+   Pengaturan absensi (khusus admin): jam masuk sekolah dan hari libur
    Hari Minggu dan tanggal di sini tidak ada absensi
    (tidak ada HADIR maupun ALPA).
    GET hari-libur?tahun=, POST hari-libur, DELETE hari-libur/:id
@@ -51,6 +51,31 @@ function HariLibur() {
     jenis: "libur_sekolah",
   });
   const [saving, setSaving] = useState(false);
+
+  // Jam masuk sekolah: absen masuk setelah jam ini berstatus Terlambat
+  const [jamMasuk, setJamMasuk] = useState("");
+  const [savingJam, setSavingJam] = useState(false);
+
+  useEffect(() => {
+    api
+      .get("absensi/pengaturan")
+      .then((res) => setJamMasuk(res.data?.data?.jam_masuk ?? ""))
+      .catch(() => {});
+  }, []);
+
+  const simpanJam = async (e) => {
+    e.preventDefault();
+    setSavingJam(true);
+    setPesan(null);
+    try {
+      const res = await api.put("absensi/pengaturan", { jam_masuk: jamMasuk });
+      setPesan({ jenis: "ok", teks: res.data?.message ?? "Jam masuk disimpan." });
+    } catch (err) {
+      setPesan({ jenis: "error", teks: pesanError(err, "Gagal menyimpan jam masuk.") });
+    } finally {
+      setSavingJam(false);
+    }
+  };
 
   const muat = useCallback(async () => {
     setLoading(true);
@@ -117,11 +142,11 @@ function HariLibur() {
               </Link>
               <span>/</span>
               <span className="font-medium text-slate-600 dark:text-slate-300">
-                Hari Libur
+                Pengaturan Absensi
               </span>
             </div>
             <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-              Hari Libur
+              Pengaturan Absensi
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Pada hari Minggu dan tanggal di bawah ini tidak ada absensi:
@@ -142,6 +167,37 @@ function HariLibur() {
               {pesan.teks}
             </div>
           )}
+
+          <form onSubmit={simpanJam} className={`${cardClass} mb-4`}>
+            <h2 className="mb-1 text-base font-semibold text-slate-800 dark:text-white">
+              Jam masuk sekolah
+            </h2>
+            <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
+              Siswa yang absen masuk setelah jam ini berstatus Terlambat.
+            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div>
+                <label className={labelClass} htmlFor="jam-masuk">
+                  Jam masuk
+                </label>
+                <input
+                  id="jam-masuk"
+                  type="time"
+                  required
+                  className={inputClass}
+                  value={jamMasuk}
+                  onChange={(e) => setJamMasuk(e.target.value)}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingJam}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {savingJam ? "Menyimpan..." : "Simpan"}
+              </button>
+            </div>
+          </form>
 
           <form onSubmit={tambah} className={`${cardClass} mb-4`}>
             <h2 className="mb-4 text-base font-semibold text-slate-800 dark:text-white">

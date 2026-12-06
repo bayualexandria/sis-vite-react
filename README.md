@@ -54,4 +54,4 @@ Pembatasan route di frontend hanya untuk UX. Backend sudah memvalidasi token dan
 ## Login Google
 
 Frontend mengirim ID token Google ke `POST auth/google/admin`; server yang memverifikasinya.
-Backend wajib mengisi `GOOGLE_CLIENT_ID` di `.env` (sama dengan `clientId` di `LoginViaSocialMedia.jsx`).
+Client ID Google hanya diatur di frontend (`clientId` di `LoginViaSocialMedia.jsx`); backend tidak membutuhkan `GOOGLE_CLIENT_ID`.

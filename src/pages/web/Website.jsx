@@ -7,6 +7,32 @@ import { Link } from "react-router-dom";
 import NavbarSection from "./components/NavbarSection";
 import FooterSection from "./components/FooterSection";
 import FloatingChatAI from "./components/FloatingChatAI";
+import { useKonten, mapBerita, mapPrestasi, mapFasilitas } from "./useKonten";
+import {
+  usePengaturanPPDB,
+  formatRentang,
+  formatTanggal,
+} from "../ppdb/usePengaturanPPDB";
+
+// Daftar kompetensi keahlian (ubah sesuai sekolah)
+const JURUSAN = [
+  { short: "TKJ", title: "Teknik Komputer dan Jaringan", description: "Mempelajari jaringan komputer, sistem operasi, server, dan teknologi informasi." },
+  { short: "TM", title: "Teknik Mesin", description: "Mempelajari teknologi mesin, perawatan, produksi, dan teknik manufaktur." },
+  { short: "TKR", title: "Teknik Kendaraan Ringan", description: "Mempelajari teknologi kendaraan, mesin otomotif, dan perawatan kendaraan." },
+  { short: "TK", title: "Teknik Konstruksi", description: "Mempelajari konstruksi bangunan, gambar teknik, dan pekerjaan konstruksi." },
+  { short: "AKL", title: "Akuntansi", description: "Mempelajari pengelolaan keuangan, akuntansi, dan administrasi." },
+  { short: "RPL", title: "Rekayasa Perangkat Lunak", description: "Mempelajari pemrograman, aplikasi, website, database, dan teknologi digital." },
+];
+
+// Dipakai bila fasilitas belum diisi lewat menu Konten Website
+const FASILITAS_BAWAAN = [
+  { title: "Laboratorium Komputer", text: "Laboratorium komputer untuk mendukung pembelajaran teknologi." },
+  { title: "Workshop Praktik", text: "Tempat praktik siswa sesuai kompetensi keahlian." },
+  { title: "Perpustakaan", text: "Menyediakan berbagai sumber belajar untuk siswa." },
+  { title: "Lapangan Olahraga", text: "Fasilitas olahraga dan kegiatan ekstrakurikuler." },
+  { title: "Ruang Ibadah", text: "Fasilitas untuk mendukung kegiatan keagamaan." },
+  { title: "Internet Sekolah", text: "Akses internet untuk mendukung pembelajaran digital." },
+];
 
 function Website() {
   const [sekolah, setSekolah] = useState(null);
@@ -17,6 +43,12 @@ function Website() {
   const [searchQueryGuru, setSearchQueryGuru] = useState("");
   const [activeTabGuru, setActiveTabGuru] = useState("semua");
   const [selectedGuru, setSelectedGuru] = useState(null);
+
+  // Jadwal PPDB dan konten dinamis dari menu admin
+  const { pengaturan, dibuka, pesan: pesanPpdb } = usePengaturanPPDB();
+  const berita = useKonten("berita").map(mapBerita);
+  const prestasi = useKonten("prestasi").map(mapPrestasi);
+  const fasilitasKonten = useKonten("fasilitas").map(mapFasilitas);
 
   const userProfile = async () => {
     try {
@@ -134,84 +166,105 @@ function Website() {
       <NavbarSection />
 
       {/* =========================================================
-          HERO SECTION
+          HERO
       ========================================================== */}
       <section
         id="home"
-        className="relative scroll-mt-20 overflow-hidden bg-slate-950 py-28 text-white lg:py-36"
+        className="relative scroll-mt-20 overflow-hidden bg-slate-950 text-white"
       >
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[350px] w-[700px] rounded-full bg-blue-600/20 blur-[130px] pointer-events-none" />
-        <div className="absolute bottom-0 right-10 h-[250px] w-[450px] rounded-full bg-indigo-600/15 blur-[110px] pointer-events-none" />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px)",
+            backgroundSize: "56px 56px",
+          }}
+        />
+        <div className="pointer-events-none absolute -top-32 left-1/2 h-[420px] w-[820px] -translate-x-1/2 rounded-full bg-blue-600/25 blur-[140px]" />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-4 py-10 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold tracking-widest text-blue-400 uppercase backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-blue-500 animate-pulse" />
-              PENERIMAAN PESERTA DIDIK BARU 2026
-            </div>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-20 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-28">
+          <div className="lg:col-span-7">
+            <Link
+              to="/ppdb"
+              className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 py-1.5 pl-2 pr-4 text-sm text-slate-200 backdrop-blur transition hover:bg-white/10"
+            >
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  dibuka ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"
+                }`}
+              >
+                {dibuka ? "Dibuka" : "Info"}
+              </span>
+              PPDB {pengaturan.tahun_ajaran}
+              <span aria-hidden="true">→</span>
+            </Link>
 
-            <h1 className="mt-6 max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-6xl">
-              Wujudkan Masa Depan
-              <span className="mt-2 block bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">
-                Bersama Kami
+            <h1 className="mt-6 max-w-3xl text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-6xl">
+              Wujudkan masa depan
+              <span className="block bg-gradient-to-r from-blue-300 via-sky-300 to-indigo-300 bg-clip-text text-transparent">
+                bersama {namaSekolah}
               </span>
             </h1>
 
-            <p className="mt-6 max-w-2xl text-base leading-8 text-slate-400 sm:text-lg">
-              {namaSekolah} hadir untuk mempersiapkan peserta didik menjadi
-              generasi yang kompeten, berkarakter, mandiri, kreatif, dan siap
-              menghadapi dunia kerja global.
+            <p className="mt-6 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
+              Pendidikan kejuruan yang membekali peserta didik dengan kompetensi,
+              karakter, dan kemandirian untuk siap bekerja, berwirausaha, dan
+              melanjutkan pendidikan.
             </p>
 
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="mt-9 flex flex-wrap gap-3">
               <Link
                 to="/ppdb"
-                className="inline-flex items-center justify-center rounded-2xl bg-blue-600 px-7 py-4 text-sm font-bold text-white shadow-xl shadow-blue-600/30 transition hover:-translate-y-1 hover:bg-blue-700"
+                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500"
               >
-                Daftar Sekarang <span className="ml-2">→</span>
+                {dibuka ? "Daftar sekarang" : "Lihat info PPDB"}
               </Link>
               <a
                 href="#jurusan"
-                className="inline-flex items-center justify-center rounded-2xl border border-slate-700 bg-slate-900/60 px-7 py-4 text-sm font-bold text-slate-300 shadow-sm backdrop-blur-md transition hover:-translate-y-1 hover:border-blue-500 hover:text-white"
+                className="inline-flex items-center justify-center rounded-xl border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                Lihat Jurusan
+                Lihat jurusan
               </a>
             </div>
 
-            <div className="mt-12 grid grid-cols-2 gap-x-8 gap-y-7 border-t border-slate-800 pt-8 sm:grid-cols-4">
-              <Stat number="10+" text="Tahun Berdiri" />
-              <Stat number="500+" text="Siswa" />
-              <Stat number="30+" text="Guru & Staff" />
-              <Stat number="6+" text="Kompetensi Keahlian" />
-            </div>
+            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-white/10 pt-8">
+              <Stat angka={listGuru.length || "-"} teks="Guru & staf" />
+              <Stat angka={JURUSAN.length} teks="Kompetensi keahlian" />
+              <Stat angka={pengaturan.tahun_ajaran} teks="Tahun ajaran PPDB" />
+            </dl>
           </div>
 
-          <div className="relative flex min-h-[430px] items-center justify-center">
-            <div className="absolute h-72 w-72 rounded-full bg-blue-500/10 blur-2xl sm:h-96 sm:w-96" />
-            <div className="absolute h-80 w-80 rounded-full border border-slate-800 sm:h-[420px] sm:w-[420px]" />
-            <div className="relative z-10 flex h-64 w-64 items-center justify-center rounded-[2.5rem] border-8 border-slate-900 bg-gradient-to-br from-blue-600 to-indigo-700 shadow-2xl shadow-blue-900/40 sm:h-80 sm:w-80">
-              <div className="text-center text-white">
-                <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-3xl bg-white/15 text-5xl backdrop-blur-md">
-                  S
-                </div>
-                <p className="mt-5 text-sm font-bold uppercase tracking-[0.2em] text-blue-100">
-                  Sekolah
-                </p>
-                <p className="mt-1 text-xl font-black">Profesional</p>
-              </div>
+          {/* Kartu informasi PPDB */}
+          <div className="lg:col-span-5">
+            <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
+              <p className="text-sm font-semibold text-white">Jadwal PPDB {pengaturan.tahun_ajaran}</p>
+              <p className="mt-1 text-sm text-slate-400">
+                {dibuka ? "Pendaftaran sedang berlangsung." : pesanPpdb || "Jadwal segera diumumkan."}
+              </p>
+
+              <ol className="mt-6 space-y-5">
+                <JadwalItem
+                  judul="Pendaftaran"
+                  nilai={formatRentang(pengaturan.pendaftaran_mulai, pengaturan.pendaftaran_selesai)}
+                />
+                <JadwalItem
+                  judul="Tes seleksi / wawancara"
+                  nilai={
+                    pengaturan.tanggal_tes
+                      ? `${formatTanggal(pengaturan.tanggal_tes)}${pengaturan.jam_tes ? `, ${pengaturan.jam_tes}` : ""}`
+                      : ""
+                  }
+                />
+                <JadwalItem judul="Pengumuman" nilai={formatTanggal(pengaturan.tanggal_pengumuman)} />
+              </ol>
+
+              <Link
+                to="/ppdb"
+                className="mt-7 flex items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
+              >
+                Buka halaman PPDB
+              </Link>
             </div>
-            <HeroCard
-              className="left-0 top-10 sm:left-2"
-              icon="01"
-              title="Kompetensi"
-              text="Siap Kerja"
-            />
-            <HeroCard
-              className="bottom-8 right-0 sm:right-2"
-              icon="02"
-              title="Prestasi"
-              text="Siswa Berprestasi"
-            />
           </div>
         </div>
       </section>
@@ -222,7 +275,7 @@ function Website() {
       <section id="about" className="scroll-mt-20 bg-white py-24 lg:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
-            label="PROFIL SEKOLAH"
+            label="Profil sekolah"
             title="Membangun Generasi Kompeten dan Berkarakter"
             description="Pendidikan kejuruan yang mempersiapkan siswa menghadapi dunia kerja, dunia industri, dan pendidikan tinggi."
           />
@@ -235,7 +288,7 @@ function Website() {
                   <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-3xl border border-white/20 bg-white/10 text-6xl backdrop-blur-md">
                     S
                   </div>
-                  <h3 className="mt-7 text-2xl font-black">{namaSekolah}</h3>
+                  <h3 className="mt-7 text-2xl font-extrabold">{namaSekolah}</h3>
                   <p className="mt-2 text-sm text-blue-100">
                     Sekolah Menengah Kejuruan
                   </p>
@@ -246,7 +299,7 @@ function Website() {
               <span className="text-xs font-bold tracking-[0.2em] text-blue-600 uppercase">
                 TENTANG SEKOLAH
               </span>
-              <h3 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
+              <h3 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
                 {namaSekolah}
               </h3>
               <p className="mt-5 leading-8 text-slate-600">
@@ -280,47 +333,20 @@ function Website() {
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
-            label="KOMPETENSI KEAHLIAN"
+            label="Kompetensi keahlian"
             title="Pilih Jurusan Sesuai Minat dan Bakat"
             description="Kembangkan kemampuan dan keahlian untuk mempersiapkan masa depan."
           />
           <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            <Jurusan
-              number="01"
-              title="Teknik Komputer dan Jaringan"
-              short="TKJ"
-              description="Mempelajari jaringan komputer, sistem operasi, server, dan teknologi informasi."
-            />
-            <Jurusan
-              number="02"
-              title="Teknik Mesin"
-              short="TM"
-              description="Mempelajari teknologi mesin, perawatan, produksi, dan teknik manufaktur."
-            />
-            <Jurusan
-              number="03"
-              title="Teknik Kendaraan Ringan"
-              short="TKR"
-              description="Mempelajari teknologi kendaraan, mesin otomotif, dan perawatan kendaraan."
-            />
-            <Jurusan
-              number="04"
-              title="Teknik Konstruksi"
-              short="TK"
-              description="Mempelajari konstruksi bangunan, gambar teknik, dan pekerjaan konstruksi."
-            />
-            <Jurusan
-              number="05"
-              title="Akuntansi"
-              short="AKL"
-              description="Mempelajari pengelolaan keuangan, akuntansi, dan administrasi."
-            />
-            <Jurusan
-              number="06"
-              title="Rekayasa Perangkat Lunak"
-              short="RPL"
-              description="Mempelajari pemrograman, aplikasi, website, database, dan teknologi digital."
-            />
+            {JURUSAN.map((j, n) => (
+              <Jurusan
+                key={j.short}
+                number={String(n + 1).padStart(2, "0")}
+                title={j.title}
+                short={j.short}
+                description={j.description}
+              />
+            ))}
           </div>
         </div>
       </section>
@@ -331,44 +357,102 @@ function Website() {
       <section id="fasilitas" className="scroll-mt-20 bg-white py-24 lg:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
-            label="FASILITAS"
+            label="Fasilitas"
             title="Fasilitas Pembelajaran"
             description="Didukung fasilitas yang menunjang kegiatan belajar teori maupun praktik."
           />
           <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <Facility
-              number="01"
-              title="Laboratorium Komputer"
-              text="Laboratorium komputer untuk mendukung pembelajaran teknologi."
-            />
-            <Facility
-              number="02"
-              title="Workshop Praktik"
-              text="Tempat praktik siswa sesuai kompetensi keahlian."
-            />
-            <Facility
-              number="03"
-              title="Perpustakaan"
-              text="Menyediakan berbagai sumber belajar untuk siswa."
-            />
-            <Facility
-              number="04"
-              title="Lapangan Olahraga"
-              text="Fasilitas olahraga dan kegiatan ekstrakurikuler."
-            />
-            <Facility
-              number="05"
-              title="Ruang Ibadah"
-              text="Fasilitas untuk mendukung kegiatan keagamaan."
-            />
-            <Facility
-              number="06"
-              title="Internet Sekolah"
-              text="Akses internet untuk mendukung pembelajaran digital."
-            />
+            {(fasilitasKonten.length > 0
+              ? fasilitasKonten.slice(0, 6).map((f) => ({ title: f.title, text: f.shortDesc, icon: f.icon }))
+              : FASILITAS_BAWAAN
+            ).map((f, n) => (
+              <Facility
+                key={f.title}
+                number={f.icon || String(n + 1).padStart(2, "0")}
+                title={f.title}
+                text={f.text}
+              />
+            ))}
           </div>
+          {fasilitasKonten.length > 0 && (
+            <div className="mt-10 text-center">
+              <Link to="/fasilitas" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+                Lihat semua fasilitas →
+              </Link>
+            </div>
+          )}
         </div>
       </section>
+
+      {/* =========================================================
+          BERITA TERBARU
+      ========================================================== */}
+      {berita.length > 0 && (
+        <section id="berita" className="scroll-mt-20 bg-slate-50/60 py-24 lg:py-28">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              label="Berita"
+              title="Kabar terbaru dari sekolah"
+              description="Informasi kegiatan, pengumuman, dan perkembangan terbaru."
+            />
+            <div className="mt-14 grid gap-6 md:grid-cols-3">
+              {berita.slice(0, 3).map((b) => (
+                <Link
+                  key={b.id}
+                  to="/berita"
+                  className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-blue-300 hover:shadow-lg"
+                >
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="rounded-full bg-blue-50 px-2.5 py-1 font-semibold capitalize text-blue-700">{b.category}</span>
+                    <span>{b.date}</span>
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold leading-snug text-slate-900 transition group-hover:text-blue-700">{b.title}</h3>
+                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{b.shortDesc}</p>
+                  <span className="mt-5 text-sm font-semibold text-blue-600">Baca selengkapnya →</span>
+                </Link>
+              ))}
+            </div>
+            <div className="mt-10 text-center">
+              <Link to="/berita" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+                Lihat semua berita →
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =========================================================
+          PRESTASI
+      ========================================================== */}
+      {prestasi.length > 0 && (
+        <section id="prestasi" className="scroll-mt-20 bg-white py-24 lg:py-28">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <SectionHeader
+              label="Prestasi"
+              title="Capaian siswa dan sekolah"
+              description="Hasil kerja keras peserta didik dan tenaga pendidik."
+            />
+            <div className="mt-14 grid gap-6 md:grid-cols-3">
+              {prestasi.slice(0, 3).map((p) => (
+                <div key={p.id} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-6">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    {p.year && <span className="font-semibold text-slate-700">{p.year}</span>}
+                    {p.level && <span className="rounded-full bg-amber-50 px-2.5 py-1 font-semibold text-amber-700">{p.level}</span>}
+                  </div>
+                  <h3 className="mt-4 text-lg font-bold leading-snug text-slate-900">{p.title}</h3>
+                  <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{p.shortDesc}</p>
+                  {p.peraih && <p className="mt-4 text-xs font-semibold text-slate-500">{p.peraih}</p>}
+                </div>
+              ))}
+            </div>
+            <div className="mt-10 text-center">
+              <Link to="/prestasi" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+                Lihat semua prestasi →
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* =========================================================
           GURU & STAF PROFESIONAL
@@ -379,7 +463,7 @@ function Website() {
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
-            label="TENAGA PENGAJAR & STAF"
+            label="Tenaga pengajar & staf"
             title="Civitas Akademika Profesional"
             description="Mengenal lebih dekat para pendidik berdedikasi tinggi dan staf ahli yang membimbing siswa."
           />
@@ -387,8 +471,11 @@ function Website() {
           {/* Search Bar & Tabs Filter Guru */}
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
             <div className="relative w-full sm:w-80">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
-                🔍
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-4 text-slate-400">
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M20 20l-3.5-3.5" />
+                </svg>
               </span>
               <input
                 type="text"
@@ -422,7 +509,6 @@ function Website() {
           <div className="mt-16 space-y-16">
             {filteredPimpinan.length === 0 && filteredGuruStaf.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white py-20 text-center shadow-sm">
-                <span className="text-4xl">📂</span>
                 <h3 className="mt-3 text-base font-bold text-slate-700">
                   Tidak ada guru/staf yang ditemukan
                 </h3>
@@ -440,7 +526,7 @@ function Website() {
                       <div className="flex items-center gap-3">
                         <div className="h-7 w-1.5 rounded-full bg-blue-600"></div>
                         <div>
-                          <h3 className="text-xl font-black text-slate-900 tracking-tight">
+                          <h3 className="text-xl font-extrabold text-slate-900 tracking-tight">
                             Pimpinan Sekolah
                           </h3>
                           <p className="text-xs text-slate-500">
@@ -464,11 +550,11 @@ function Website() {
                                   className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
                                 />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center text-3xl font-black text-blue-600">
+                                <div className="flex h-full w-full items-center justify-center text-3xl font-extrabold text-blue-600">
                                   {(guru.nama || guru.name || "G").charAt(0)}
                                 </div>
                               )}
-                              <span className="absolute top-2 right-2 rounded-full bg-blue-600 px-2 py-0.5 text-[9px] font-black uppercase text-white shadow">
+                              <span className="absolute top-2 right-2 rounded-full bg-blue-600 px-2 py-0.5 text-[9px] font-extrabold uppercase text-white shadow">
                                 Top
                               </span>
                             </div>
@@ -479,7 +565,7 @@ function Website() {
                                   guru.position ||
                                   "Pimpinan Sekolah"}
                               </span>
-                              <h4 className="text-lg font-black text-slate-900 group-hover:text-blue-600 transition">
+                              <h4 className="text-lg font-extrabold text-slate-900 group-hover:text-blue-600 transition">
                                 {guru.nama || guru.name}
                               </h4>
                               <p className="text-xs leading-relaxed text-slate-500 line-clamp-2">
@@ -505,7 +591,7 @@ function Website() {
                       <div className="flex items-center gap-3 pt-6 border-t border-slate-200">
                         <div className="h-7 w-1.5 rounded-full bg-slate-400"></div>
                         <div>
-                          <h3 className="text-xl font-black text-slate-900 tracking-tight">
+                          <h3 className="text-xl font-extrabold text-slate-900 tracking-tight">
                             Dewan Guru & Staf
                           </h3>
                           <p className="text-xs text-slate-500">
@@ -526,7 +612,7 @@ function Website() {
                         className="group relative cursor-pointer overflow-hidden rounded-3xl bg-white border border-slate-200/80 p-6 text-center shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl flex flex-col justify-between"
                       >
                         <div>
-                          <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-3xl font-black text-slate-600 group-hover:bg-blue-600 group-hover:text-white transition duration-300 shadow-inner">
+                          <div className="mx-auto flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-3xl font-extrabold text-slate-600 group-hover:bg-blue-600 group-hover:text-white transition duration-300 shadow-inner">
                             {guru.image_profile || guru.image ? (
                               <img
                                 src={`${repoimages}${guru.image_profile || guru.image}`}
@@ -577,7 +663,7 @@ function Website() {
       <section id="kegiatan" className="scroll-mt-20 bg-white py-24 lg:py-28">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeader
-            label="KEGIATAN SISWA"
+            label="Kegiatan siswa"
             title="Aktif, Kreatif dan Berprestasi"
             description="Sekolah tidak hanya tentang belajar di dalam kelas."
           />
@@ -586,6 +672,33 @@ function Website() {
             <Activity number="02" title="Seni & Budaya" />
             <Activity number="03" title="Pramuka" />
             <Activity number="04" title="Organisasi Siswa" />
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================
+          AJAKAN PPDB
+      ========================================================== */}
+      <section className="bg-white pb-24 pt-4 lg:pb-28">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-indigo-700 px-6 py-14 text-center text-white shadow-2xl shadow-blue-900/20 sm:px-12">
+            <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
+            <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-4xl">
+              Bergabunglah bersama {namaSekolah}
+            </h2>
+            <p className="relative mx-auto mt-4 max-w-2xl text-base leading-7 text-blue-100">
+              {dibuka
+                ? `Pendaftaran PPDB ${pengaturan.tahun_ajaran} sedang dibuka${
+                    pengaturan.pendaftaran_selesai ? ` sampai ${formatTanggal(pengaturan.pendaftaran_selesai)}` : ""
+                  }. Buat akun dan lengkapi berkas secara online.`
+                : pesanPpdb || `Informasi PPDB ${pengaturan.tahun_ajaran} akan segera diumumkan.`}
+            </p>
+            <Link
+              to="/ppdb"
+              className="relative mt-8 inline-flex items-center justify-center rounded-xl bg-white px-7 py-3.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+            >
+              {dibuka ? "Daftar PPDB" : "Lihat info PPDB"}
+            </Link>
           </div>
         </div>
       </section>
@@ -600,9 +713,12 @@ function Website() {
             <div className="relative bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 p-6 text-white sm:p-8">
               <button
                 onClick={() => setSelectedGuru(null)}
+                aria-label="Tutup"
                 className="absolute top-5 right-5 rounded-full bg-white/10 p-2 text-white/70 backdrop-blur-md transition hover:bg-white/20 hover:text-white"
               >
-                ✕
+                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
               </button>
 
               <div className="flex items-center gap-5">
@@ -614,7 +730,7 @@ function Website() {
                       className="h-full w-full rounded-xl object-cover"
                     />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-2xl font-black text-white">
+                    <div className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-white">
                       {(selectedGuru.nama || selectedGuru.name || "G").charAt(
                         0,
                       )}
@@ -639,7 +755,7 @@ function Website() {
             <div className="space-y-4 p-6 sm:p-8 bg-slate-50/50 max-h-[60vh] overflow-y-auto">
               <div className="rounded-2xl bg-white p-4 border border-slate-100 shadow-sm">
                 <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  <span>📚</span> Mata Pelajaran / Bidang Keahlian
+                  Mata Pelajaran / Bidang Keahlian
                 </div>
                 <p className="mt-1.5 text-sm font-bold text-slate-800">
                   {selectedGuru.mapel || selectedGuru.subject || "-"}
@@ -648,7 +764,7 @@ function Website() {
 
               <div className="rounded-2xl bg-white p-4 border border-slate-100 shadow-sm">
                 <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  <span>🎓</span> Pendidikan Terakhir
+                  Pendidikan Terakhir
                 </div>
                 <p className="mt-1.5 text-sm font-bold text-slate-800">
                   {selectedGuru.pendidikan || selectedGuru.education || "-"}
@@ -657,7 +773,7 @@ function Website() {
 
               <div className="rounded-2xl bg-white p-4 border border-slate-100 shadow-sm">
                 <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                  <span>📝</span> Biografi & Latar Belakang
+                  Biografi & Latar Belakang
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
                   {selectedGuru.bio ||
@@ -694,38 +810,34 @@ function Website() {
 }
 
 // Sub-komponen pendukung tampilan
-function Stat({ number, text }) {
+function Stat({ angka, teks }) {
   return (
     <div>
-      <p className="text-3xl font-black text-white sm:text-4xl">{number}</p>
-      <p className="mt-1 text-xs text-slate-400 font-medium">{text}</p>
+      <dd className="text-2xl font-extrabold text-white sm:text-3xl">{angka}</dd>
+      <dt className="mt-1 text-xs text-slate-400">{teks}</dt>
     </div>
   );
 }
 
-function HeroCard({ className, icon, title, text }) {
+function JadwalItem({ judul, nilai }) {
   return (
-    <div
-      className={`absolute flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 px-5 py-4 shadow-xl backdrop-blur-md ${className}`}
-    >
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white shadow-md">
-        {icon}
-      </div>
+    <li className="flex gap-4">
+      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-blue-400 ring-4 ring-blue-400/20" />
       <div>
-        <p className="text-xs font-bold text-white">{title}</p>
-        <p className="text-[11px] text-slate-400">{text}</p>
+        <p className="text-sm font-medium text-white">{judul}</p>
+        <p className="text-sm text-slate-400">{nilai || "Jadwal segera diumumkan"}</p>
       </div>
-    </div>
+    </li>
   );
 }
 
 function SectionHeader({ label, title, description }) {
   return (
-    <div className="text-center max-w-2xl mx-auto">
-      <span className="text-xs font-bold tracking-[0.2em] text-blue-600 uppercase">
+    <div className="mx-auto max-w-2xl text-center">
+      <span className="inline-block rounded-full bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-700">
         {label}
       </span>
-      <h2 className="mt-3 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">
+      <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
         {title}
       </h2>
       <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-base">
@@ -748,7 +860,7 @@ function Jurusan({ number, title, short, description }) {
   return (
     <div className="group rounded-3xl border border-slate-200 bg-white p-8 shadow-sm transition hover:-translate-y-1.5 hover:border-blue-300 hover:shadow-xl">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-black text-blue-600">{number}</span>
+        <span className="text-xs font-extrabold text-blue-600">{number}</span>
         <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
           {short}
         </span>
@@ -766,7 +878,7 @@ function Jurusan({ number, title, short, description }) {
 function Facility({ number, title, text }) {
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-blue-300">
-      <span className="text-xs font-black text-blue-600">{number}</span>
+      <span className="text-xs font-extrabold text-blue-600">{number}</span>
       <h4 className="mt-3 font-bold text-slate-900">{title}</h4>
       <p className="mt-1 text-xs text-slate-600">{text}</p>
     </div>

@@ -97,7 +97,7 @@ function Login() {
       );
 
 
-      if (response?.data?.status === 200) {
+      if (response?.data?.status === 200 && response?.data?.user) {
         localStorage.setItem("username", JSON.stringify(username.trim()));
 
         localStorage.setItem(
@@ -553,7 +553,13 @@ function Login() {
             {/* Bottom Text */}
             <p className="mt-6 text-center text-xs leading-5 text-slate-400">
               Gunakan akun yang telah terdaftar untuk mengakses sistem informasi
-              sekolah.
+              sekolah. Anda siswa?{" "}
+              <Link
+                to="/login-siswa"
+                className="font-semibold text-sky-500 hover:text-sky-600"
+              >
+                Masuk di sini
+              </Link>
             </p>
           </div>
         </div>

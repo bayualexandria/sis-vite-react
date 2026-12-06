@@ -580,32 +580,6 @@ function CalonSiswa() {
       },
 
       {
-        name: "NIS Siswa",
-        selector: (row) => row?.nis_siswa ?? "-",
-        sortable: true,
-        width: "130px",
-      },
-
-      {
-        name: "Lapor Diri",
-        cell: (row) =>
-          row?.status_kelulusan === "Lulus" ? (
-            row?.lapor_diri_at ? (
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                Sudah
-              </span>
-            ) : (
-              <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-                Belum
-              </span>
-            )
-          ) : (
-            "-"
-          ),
-        width: "120px",
-      },
-
-      {
         name: "Aksi",
 
         cell: (row) => (

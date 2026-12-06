@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
   XCircle,
   Clock,
   Printer,
-  FileCheck2,
-  UserCheck,
   ShieldCheck,
   MapPin,
   Award,
-  CalendarClock,
 } from "lucide-react";
 import api from "../../../utils/repositories"; // Sesuaikan path repository Anda
 import Main from "./components/Main";
@@ -40,9 +36,7 @@ export default function StatusSeleksi() {
   const [loading, setLoading] = useState(true);
   const [calonSiswa, setCalonSiswa] = useState({});
   const [pendaftaran, setPendaftaran] = useState({});
-  const [mengirimLapor, setMengirimLapor] = useState(false);
   const { pengaturan } = usePengaturanPPDB();
-  const sudahLaporDiri = Boolean(pendaftaran?.lapor_diri_at);
 
   // ============================================================
   // USERNAME & FETCH DATA (Sesuai DashboardPPDB)
@@ -116,25 +110,6 @@ export default function StatusSeleksi() {
     getUserData();
     getPendaftaran();
   }, [getUserData, getDataCalonSiswa, getPendaftaran]);
-
-  const handleLaporDiri = async () => {
-    setMengirimLapor(true);
-    try {
-      await api.post("ppdb/lapor-diri", {}, { withCredentials: true });
-      await getPendaftaran();
-    } catch (error) {
-      Swal.fire({
-        icon: "error",
-        title: "Lapor diri gagal",
-        text:
-          error?.response?.data?.message ||
-          "Terjadi kesalahan, silakan coba lagi.",
-        confirmButtonText: "Tutup",
-      });
-    } finally {
-      setMengirimLapor(false);
-    }
-  };
 
   // ============================================================
   // LOGIKA STATUS & TAHAPAN DINAMIS (Persis DashboardPPDB)
@@ -488,79 +463,6 @@ export default function StatusSeleksi() {
                   </span>
                 </div>
               </div>
-            </motion.div>
-          )}
-
-          {/* KARTU 3: INFORMASI DAFTAR ULANG (Khusus jika Diterima) */}
-          {isDiterima && (
-            <motion.div
-              initial={{ opacity: 0, y: 25 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-              className="bg-white border border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4"
-            >
-              <div className="flex items-center gap-2.5 text-emerald-700">
-                <CalendarClock className="w-6 h-6" />
-                <h3 className="font-bold text-base sm:text-lg">
-                  Informasi Daftar Ulang (Lapor Diri)
-                </h3>
-              </div>
-
-              {pendaftaran?.nis_siswa && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-900">
-                  Akun siswa Anda sudah dibuat. Masuk di{" "}
-                  <Link to="/login" className="font-semibold underline">
-                    halaman login siswa
-                  </Link>{" "}
-                  dengan NIS <strong>{pendaftaran.nis_siswa}</strong> sebagai
-                  username dan kata sandi yang sama dengan akun PPDB Anda.
-                </div>
-              )}
-
-              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900 font-medium">
-                {pengaturan.batas_lapor_diri ? (
-                  <>
-                    <strong>Batas Akhir Lapor Diri:</strong>{" "}
-                    {formatTanggal(pengaturan.batas_lapor_diri)}. Peserta yang
-                    tidak melakukan lapor diri dianggap mengundurkan diri.
-                  </>
-                ) : (
-                  <>Jadwal lapor diri akan diinformasikan oleh panitia sekolah.</>
-                )}
-              </div>
-
-              <div className="text-xs sm:text-sm text-slate-600 space-y-2">
-                <p className="font-semibold text-slate-800">
-                  Dokumen Persyaratan Wajib yang Dibawa ke Sekolah:
-                </p>
-                <ul className="list-disc pl-5 space-y-1">
-                  <li>Scan & Fotokopi Ijazah / SKL Asli</li>
-                  <li>Kartu Keluarga (KK) Asli & Fotokopi</li>
-                  <li>Akta Kelahiran & KTP Orang Tua / Wali</li>
-                  <li>Pas Foto berwarna terbaru latar belakang merah/biru</li>
-                </ul>
-              </div>
-
-              {sudahLaporDiri ? (
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-semibold flex items-center gap-2">
-                  <UserCheck className="w-5 h-5 shrink-0" />
-                  Konfirmasi Lapor Diri Online Berhasil Tercatat!
-                </div>
-              ) : (
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.99 }}
-                  type="button"
-                  onClick={handleLaporDiri}
-                  disabled={mengirimLapor}
-                  className="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer shadow-md"
-                >
-                  <FileCheck2 className="w-5 h-5" />
-                  {mengirimLapor
-                    ? "Menyimpan..."
-                    : "Konfirmasi Lapor Diri Online Sekarang"}
-                </motion.button>
-              )}
             </motion.div>
           )}
         </main>

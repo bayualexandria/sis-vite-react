@@ -1158,13 +1158,25 @@ export default function Absensi() {
                         Status
                       </span>
                       <div className="mt-1.5 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        <span
+                          className={`w-2 h-2 rounded-full ${
+                            siswa?.terlambat ? "bg-amber-500" : "bg-emerald-500"
+                          }`}
+                        />
                         <span
                           className={`text-sm font-bold ${
-                            isDark ? "text-emerald-400" : "text-emerald-600"
+                            siswa?.terlambat
+                              ? isDark
+                                ? "text-amber-400"
+                                : "text-amber-600"
+                              : isDark
+                                ? "text-emerald-400"
+                                : "text-emerald-600"
                           }`}
                         >
-                          Hadir
+                          {siswa?.terlambat
+                            ? `Terlambat ${siswa.menit_terlambat} menit`
+                            : "Hadir"}
                         </span>
                       </div>
                     </div>

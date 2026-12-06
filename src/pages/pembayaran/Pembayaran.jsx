@@ -8,8 +8,11 @@ import api from "../../utils/repositories";
 
 /* =========================================================
    Pembayaran siswa (admin)
+   Tagihan -> pembayaran (bisa dicicil) -> kuitansi
    GET/POST/PUT/DELETE jenis-pembayaran/
-   GET/POST/PUT/DELETE pembayaran/
+   GET/POST/PUT/DELETE pembayaran/ , POST pembayaran/kelas
+   POST pembayaran/:id/bayar , GET pembayaran/:id/cicilan
+   DELETE pembayaran/cicilan/:id , GET pembayaran/cicilan/:id/kuitansi
    Daftar siswa per kelas memakai raport/kelas (khusus admin)
 ========================================================= */
 
@@ -19,12 +22,16 @@ const cardClass =
   "rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900";
 const labelClass =
   "mb-1 block text-sm font-medium text-slate-600 dark:text-slate-300";
+const btnPrimary =
+  "rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60";
+const btnGhost =
+  "rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
 
-const STATUS = [
-  { value: "lunas", label: "Lunas", warna: "bg-emerald-100 text-emerald-700" },
-  { value: "cicil", label: "Cicil", warna: "bg-amber-100 text-amber-700" },
-  { value: "belum_lunas", label: "Belum lunas", warna: "bg-rose-100 text-rose-700" },
-];
+const STATUS = {
+  lunas: ["Lunas", "bg-emerald-100 text-emerald-700"],
+  cicil: ["Cicil", "bg-amber-100 text-amber-700"],
+  belum_lunas: ["Belum lunas", "bg-rose-100 text-rose-700"],
+};
 
 const rupiah = (n) =>
   new Intl.NumberFormat("id-ID", {
@@ -34,63 +41,173 @@ const rupiah = (n) =>
   }).format(Number(n) || 0);
 
 const pesanError = (err, cadangan) => err?.response?.data?.message ?? cadangan;
-const hariIni = () => new Date().toISOString().slice(0, 10);
+
+const hariIni = () => {
+  const d = new Date();
+  const dua = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
+};
+
+const formatTanggal = (nilai) => {
+  const [y, m, d] = String(nilai ?? "").slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return "-";
+  return new Date(y, m - 1, d).toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+// Hindari HTML dari data pengguna ikut dieksekusi di jendela cetak
+const esc = (nilai) =>
+  String(nilai ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[c]);
+
+const toast = (icon, title) =>
+  Swal.fire({
+    toast: true,
+    position: "top-end",
+    icon,
+    title,
+    showConfirmButton: false,
+    timer: 2500,
+    timerProgressBar: true,
+  });
+
+function Modal({ judul, onClose, children, lebar = "max-w-lg" }) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+      <div className={`w-full ${lebar} overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900`}>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+          <h3 className="text-base font-semibold text-slate-800 dark:text-white">{judul}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="rounded-lg px-2 py-1 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="max-h-[75vh] overflow-y-auto p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------
+   Cetak kuitansi: jendela dibuka dulu (sinkron) agar tidak
+   diblokir browser, lalu diisi setelah data diterima.
+--------------------------------------------------------- */
+async function cetakKuitansi(cicilanId) {
+  const jendela = window.open("", "_blank");
+  if (!jendela) {
+    toast("warning", "Izinkan pop-up untuk mencetak kuitansi");
+    return;
+  }
+  jendela.document.write("<p style='font-family:sans-serif'>Memuat kuitansi...</p>");
+
+  try {
+    const res = await api.get(`pembayaran/cicilan/${cicilanId}/kuitansi`);
+    const k = res.data?.data;
+    const statusLabel = (STATUS[k.status] ?? [k.status])[0];
+
+    jendela.document.open();
+    jendela.document.write(`<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Kuitansi ${esc(k.nomor_kuitansi)}</title>
+<style>
+  body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:32px;}
+  .kop{text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px}
+  .kop h1{margin:0;font-size:18px} .kop p{margin:2px 0 0;font-size:12px}
+  h2{text-align:center;font-size:16px;margin:0 0 4px}
+  .no{text-align:center;font-size:12px;margin-bottom:16px;color:#444}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  td{padding:6px 4px;vertical-align:top} td.l{width:170px;color:#444}
+  .jumlah{margin:18px 0;border:1px solid #111;padding:10px 14px;font-size:16px;font-weight:bold}
+  .ttd{margin-top:36px;display:flex;justify-content:flex-end;font-size:13px}
+  .ttd div{text-align:center;width:220px} .ttd .garis{margin-top:64px;border-top:1px solid #111;padding-top:4px}
+  @media print{body{margin:16mm}}
+</style></head><body>
+<div class="kop"><h1>${esc(k.nama_sekolah || "Sekolah")}</h1></div>
+<h2>KUITANSI PEMBAYARAN</h2>
+<div class="no">No. ${esc(k.nomor_kuitansi)}</div>
+<table>
+  <tr><td class="l">Telah diterima dari</td><td>: ${esc(k.nama_siswa)} (NIS ${esc(k.nis)})</td></tr>
+  <tr><td class="l">Kelas</td><td>: ${esc(k.nama_kelas || "-")}</td></tr>
+  <tr><td class="l">Untuk pembayaran</td><td>: ${esc(k.nama_jenis)} (${esc(k.nama_tahun)})</td></tr>
+  <tr><td class="l">Tanggal bayar</td><td>: ${esc(formatTanggal(k.tanggal_bayar))}</td></tr>
+  <tr><td class="l">Metode</td><td>: ${esc(k.metode)}</td></tr>
+  ${k.keterangan ? `<tr><td class="l">Keterangan</td><td>: ${esc(k.keterangan)}</td></tr>` : ""}
+</table>
+<div class="jumlah">Jumlah dibayar: ${esc(rupiah(k.jumlah))}</div>
+<table>
+  <tr><td class="l">Total tagihan</td><td>: ${esc(rupiah(k.total_tagihan))}</td></tr>
+  <tr><td class="l">Terbayar sampai kuitansi ini</td><td>: ${esc(rupiah(k.terbayar))}</td></tr>
+  <tr><td class="l">Sisa tagihan</td><td>: ${esc(rupiah(k.sisa))} (${esc(statusLabel)})</td></tr>
+</table>
+<div class="ttd"><div>Petugas<div class="garis">${esc(k.petugas || "")}</div></div></div>
+<script>window.onload=function(){window.print();}</script>
+</body></html>`);
+    jendela.document.close();
+  } catch (err) {
+    jendela.close();
+    toast("error", pesanError(err, "Gagal memuat kuitansi"));
+  }
+}
 
 function Pembayaran() {
-  const [tab, setTab] = useState("pembayaran");
+  const [tab, setTab] = useState("tagihan");
 
   const [jenisList, setJenisList] = useState([]);
   const [kelasList, setKelasList] = useState([]);
   const [semesterList, setSemesterList] = useState([]);
+  const [siswaList, setSiswaList] = useState([]);
 
   const [kelasId, setKelasId] = useState("");
   const [semesterId, setSemesterId] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
-  const [siswaList, setSiswaList] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [form, setForm] = useState({
+  // Modal: { jenis: "tagihan" | "bayar" | "riwayat" | "ubah", item? }
+  const [modal, setModal] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const [formTagihan, setFormTagihan] = useState({
+    mode: "kelas",
     siswa_id: "",
     jenis_pembayaran_id: "",
     nominal: "",
-    status: "lunas",
-    tanggal_pembayaran: hariIni(),
     keterangan: "",
   });
-  const [jenisForm, setJenisForm] = useState({ id: null, nama: "", nominal: "", keterangan: "" });
+  const [formBayar, setFormBayar] = useState({
+    jumlah: "",
+    tanggal: hariIni(),
+    metode: "tunai",
+    keterangan: "",
+  });
+  const [formUbah, setFormUbah] = useState({ nominal: "", keterangan: "" });
+  const [riwayat, setRiwayat] = useState({ data: [], ringkas: null, loading: false });
 
-  const toast = useCallback(
-    (icon, title) =>
-      Swal.fire({
-        toast: true,
-        position: "top-end",
-        icon,
-        title,
-        showConfirmButton: false,
-        timer: 2500,
-        timerProgressBar: true,
-      }),
-    [],
-  );
+  const [jenisForm, setJenisForm] = useState({ id: null, nama: "", nominal: "", keterangan: "" });
 
   const muatJenis = useCallback(async () => {
     try {
       const res = await api.get("jenis-pembayaran/");
-      const data = res.data?.data ?? [];
-      setJenisList(data);
-      setForm((f) => ({
-        ...f,
-        jenis_pembayaran_id: f.jenis_pembayaran_id || (data[0] ? String(data[0].id) : ""),
-      }));
+      setJenisList(res.data?.data ?? []);
     } catch (err) {
       setError(pesanError(err, "Gagal memuat jenis pembayaran."));
     }
   }, []);
 
-  // Data awal
   useEffect(() => {
     let batal = false;
     const muat = async () => {
@@ -123,17 +240,14 @@ function Pembayaran() {
     };
   }, [muatJenis]);
 
-  // Daftar siswa pada kelas terpilih (untuk form)
+  // Siswa pada kelas terpilih (untuk tagihan satu siswa)
   useEffect(() => {
     if (!kelasId) return;
     let batal = false;
     api
       .get("raport/kelas", { params: { kelas_id: kelasId } })
       .then((res) => {
-        if (batal) return;
-        const data = res.data?.data ?? [];
-        setSiswaList(data);
-        setForm((f) => ({ ...f, siswa_id: data[0] ? String(data[0].siswa_id) : "" }));
+        if (!batal) setSiswaList(res.data?.data ?? []);
       })
       .catch(() => {
         if (!batal) setSiswaList([]);
@@ -143,7 +257,7 @@ function Pembayaran() {
     };
   }, [kelasId]);
 
-  const muatPembayaran = useCallback(async () => {
+  const muatTagihan = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -162,134 +276,21 @@ function Pembayaran() {
   }, [kelasId, semesterId, statusFilter]);
 
   useEffect(() => {
-    muatPembayaran();
-  }, [muatPembayaran]);
+    muatTagihan();
+  }, [muatTagihan]);
 
-  // ---------------------------------------------------------
-  // Aksi pembayaran
-  // ---------------------------------------------------------
-  const tambahPembayaran = async (e) => {
-    e.preventDefault();
-    if (!form.siswa_id || !form.jenis_pembayaran_id) {
-      toast("warning", "Pilih siswa dan jenis pembayaran");
-      return;
-    }
-    try {
-      await api.post("pembayaran/", {
-        siswa_id: Number(form.siswa_id),
-        jenis_pembayaran_id: Number(form.jenis_pembayaran_id),
-        semester_id: semesterId ? Number(semesterId) : 0,
-        nominal: form.nominal === "" ? 0 : Number(form.nominal),
-        status: form.status,
-        tanggal_pembayaran: form.status === "belum_lunas" ? "" : form.tanggal_pembayaran,
-        keterangan: form.keterangan.trim(),
-      });
-      toast("success", "Pembayaran dicatat");
-      setForm((f) => ({ ...f, nominal: "", keterangan: "" }));
-      muatPembayaran();
-    } catch (err) {
-      toast("error", pesanError(err, "Gagal mencatat pembayaran"));
-    }
-  };
-
-  const ubahStatus = async (item, status) => {
-    try {
-      await api.put(`pembayaran/${item.id}`, {
-        nominal: item.nominal,
-        status,
-        tanggal_pembayaran:
-          status === "belum_lunas"
-            ? ""
-            : item.tanggal_pembayaran
-              ? String(item.tanggal_pembayaran).slice(0, 10)
-              : hariIni(),
-        keterangan: item.keterangan,
-      });
-      toast("success", "Status diperbarui");
-      muatPembayaran();
-    } catch (err) {
-      toast("error", pesanError(err, "Gagal memperbarui status"));
-    }
-  };
-
-  const hapusPembayaran = async (item) => {
-    const k = await Swal.fire({
-      icon: "warning",
-      title: "Hapus catatan pembayaran?",
-      text: `${item.nama_siswa} - ${item.nama_jenis}`,
-      showCancelButton: true,
-      confirmButtonText: "Hapus",
-      cancelButtonText: "Batal",
-      confirmButtonColor: "#e11d48",
-    });
-    if (!k.isConfirmed) return;
-    try {
-      await api.delete(`pembayaran/${item.id}`);
-      toast("success", "Catatan dihapus");
-      muatPembayaran();
-    } catch (err) {
-      toast("error", pesanError(err, "Gagal menghapus"));
-    }
-  };
-
-  // ---------------------------------------------------------
-  // Aksi jenis pembayaran
-  // ---------------------------------------------------------
-  const simpanJenis = async (e) => {
-    e.preventDefault();
-    const body = {
-      nama: jenisForm.nama.trim(),
-      nominal: Number(jenisForm.nominal),
-      keterangan: jenisForm.keterangan.trim(),
-    };
-    if (!body.nama || !(body.nominal > 0)) {
-      toast("warning", "Nama dan nominal (lebih dari 0) wajib diisi");
-      return;
-    }
-    try {
-      if (jenisForm.id) {
-        await api.put(`jenis-pembayaran/${jenisForm.id}`, body);
-      } else {
-        await api.post("jenis-pembayaran/", body);
-      }
-      toast("success", "Jenis pembayaran disimpan");
-      setJenisForm({ id: null, nama: "", nominal: "", keterangan: "" });
-      muatJenis();
-    } catch (err) {
-      toast("error", pesanError(err, "Gagal menyimpan jenis pembayaran"));
-    }
-  };
-
-  const hapusJenis = async (j) => {
-    const k = await Swal.fire({
-      icon: "warning",
-      title: "Hapus jenis pembayaran?",
-      text: j.nama,
-      showCancelButton: true,
-      confirmButtonText: "Hapus",
-      cancelButtonText: "Batal",
-      confirmButtonColor: "#e11d48",
-    });
-    if (!k.isConfirmed) return;
-    try {
-      await api.delete(`jenis-pembayaran/${j.id}`);
-      toast("success", "Jenis pembayaran dihapus");
-      muatJenis();
-    } catch (err) {
-      toast("error", pesanError(err, "Gagal menghapus jenis pembayaran"));
-    }
-  };
-
-  // ---------------------------------------------------------
-  // Turunan
-  // ---------------------------------------------------------
-  const total = useMemo(() => {
-    const hasil = { lunas: 0, cicil: 0, belum_lunas: 0 };
-    items.forEach((i) => {
-      if (hasil[i.status] !== undefined) hasil[i.status] += Number(i.nominal) || 0;
-    });
-    return hasil;
-  }, [items]);
+  const ringkasan = useMemo(
+    () =>
+      items.reduce(
+        (acc, i) => ({
+          tagihan: acc.tagihan + i.nominal,
+          dibayar: acc.dibayar + i.dibayar,
+          sisa: acc.sisa + i.sisa,
+        }),
+        { tagihan: 0, dibayar: 0, sisa: 0 },
+      ),
+    [items],
+  );
 
   const dataExcel = useMemo(
     () =>
@@ -299,15 +300,229 @@ function Pembayaran() {
         Nama: i.nama_siswa,
         Jenis: i.nama_jenis,
         "Tahun Ajaran": i.nama_tahun,
-        Tanggal: i.tanggal_pembayaran ? String(i.tanggal_pembayaran).slice(0, 10) : "",
-        Nominal: i.nominal,
-        Status: i.status,
-        Keterangan: i.keterangan,
+        Tagihan: i.nominal,
+        Dibayar: i.dibayar,
+        Sisa: i.sisa,
+        Status: (STATUS[i.status] ?? [i.status])[0],
       })),
     [items],
   );
 
-  const badge = (status) => STATUS.find((s) => s.value === status) ?? STATUS[2];
+  // ---------------------------------------------------------
+  // Aksi tagihan
+  // ---------------------------------------------------------
+  const bukaTagihan = () => {
+    setFormTagihan({
+      mode: "kelas",
+      siswa_id: siswaList[0] ? String(siswaList[0].siswa_id) : "",
+      jenis_pembayaran_id: jenisList[0] ? String(jenisList[0].id) : "",
+      nominal: "",
+      keterangan: "",
+    });
+    setModal({ jenis: "tagihan" });
+  };
+
+  const simpanTagihan = async (e) => {
+    e.preventDefault();
+    if (!formTagihan.jenis_pembayaran_id) {
+      toast("warning", "Pilih jenis pembayaran");
+      return;
+    }
+    const nominal = formTagihan.nominal === "" ? 0 : Number(formTagihan.nominal);
+    setSaving(true);
+    try {
+      if (formTagihan.mode === "kelas") {
+        const res = await api.post("pembayaran/kelas", {
+          kelas_id: Number(kelasId),
+          jenis_pembayaran_id: Number(formTagihan.jenis_pembayaran_id),
+          semester_id: semesterId ? Number(semesterId) : 0,
+          nominal,
+          keterangan: formTagihan.keterangan,
+        });
+        toast("success", res.data?.message ?? "Tagihan kelas dibuat");
+      } else {
+        if (!formTagihan.siswa_id) {
+          toast("warning", "Pilih siswa");
+          setSaving(false);
+          return;
+        }
+        await api.post("pembayaran/", {
+          siswa_id: Number(formTagihan.siswa_id),
+          jenis_pembayaran_id: Number(formTagihan.jenis_pembayaran_id),
+          semester_id: semesterId ? Number(semesterId) : 0,
+          nominal,
+          keterangan: formTagihan.keterangan,
+        });
+        toast("success", "Tagihan dibuat");
+      }
+      setModal(null);
+      await muatTagihan();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal membuat tagihan"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const bukaBayar = (item) => {
+    setFormBayar({ jumlah: String(item.sisa), tanggal: hariIni(), metode: "tunai", keterangan: "" });
+    setModal({ jenis: "bayar", item });
+  };
+
+  const simpanBayar = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await api.post(`pembayaran/${modal.item.id}/bayar`, {
+        jumlah: Number(formBayar.jumlah),
+        tanggal: formBayar.tanggal,
+        metode: formBayar.metode,
+        keterangan: formBayar.keterangan,
+      });
+      const cicilanId = res.data?.data?.id;
+      setModal(null);
+      await muatTagihan();
+
+      const jawab = await Swal.fire({
+        icon: "success",
+        title: "Pembayaran dicatat",
+        text: res.data?.message,
+        showCancelButton: true,
+        confirmButtonText: "Cetak kuitansi",
+        cancelButtonText: "Tutup",
+      });
+      if (jawab.isConfirmed && cicilanId) cetakKuitansi(cicilanId);
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal mencatat pembayaran"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const muatRiwayat = useCallback(async (id) => {
+    setRiwayat((r) => ({ ...r, loading: true }));
+    try {
+      const res = await api.get(`pembayaran/${id}/cicilan`);
+      setRiwayat({ data: res.data?.data ?? [], ringkas: res.data?.ringkas ?? null, loading: false });
+    } catch (err) {
+      setRiwayat({ data: [], ringkas: null, loading: false });
+      toast("error", pesanError(err, "Gagal memuat riwayat"));
+    }
+  }, []);
+
+  const bukaRiwayat = (item) => {
+    setModal({ jenis: "riwayat", item });
+    muatRiwayat(item.id);
+  };
+
+  const batalkanBayar = async (cicilan) => {
+    const jawab = await Swal.fire({
+      icon: "warning",
+      title: "Batalkan pembayaran?",
+      text: `${cicilan.nomor_kuitansi} sebesar ${rupiah(cicilan.jumlah)} akan dibatalkan.`,
+      showCancelButton: true,
+      confirmButtonText: "Ya, batalkan",
+      cancelButtonText: "Tidak",
+    });
+    if (!jawab.isConfirmed) return;
+    try {
+      await api.delete(`pembayaran/cicilan/${cicilan.id}`);
+      toast("success", "Pembayaran dibatalkan");
+      await muatRiwayat(modal.item.id);
+      await muatTagihan();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal membatalkan pembayaran"));
+    }
+  };
+
+  const bukaUbah = (item) => {
+    setFormUbah({ nominal: String(item.nominal), keterangan: item.keterangan ?? "" });
+    setModal({ jenis: "ubah", item });
+  };
+
+  const simpanUbah = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.put(`pembayaran/${modal.item.id}`, {
+        nominal: Number(formUbah.nominal),
+        keterangan: formUbah.keterangan,
+      });
+      toast("success", "Tagihan diperbarui");
+      setModal(null);
+      await muatTagihan();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal memperbarui tagihan"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const hapusTagihan = async (item) => {
+    const jawab = await Swal.fire({
+      icon: "warning",
+      title: "Hapus tagihan?",
+      text: `${item.nama_jenis} - ${item.nama_siswa}`,
+      showCancelButton: true,
+      confirmButtonText: "Hapus",
+      cancelButtonText: "Batal",
+    });
+    if (!jawab.isConfirmed) return;
+    try {
+      await api.delete(`pembayaran/${item.id}`);
+      toast("success", "Tagihan dihapus");
+      await muatTagihan();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal menghapus tagihan"));
+    }
+  };
+
+  // ---------------------------------------------------------
+  // Jenis pembayaran
+  // ---------------------------------------------------------
+  const simpanJenis = async (e) => {
+    e.preventDefault();
+    const body = {
+      nama: jenisForm.nama.trim(),
+      nominal: Number(jenisForm.nominal),
+      keterangan: jenisForm.keterangan,
+    };
+    if (!body.nama || !(body.nominal > 0)) {
+      toast("warning", "Nama dan nominal (lebih dari 0) wajib diisi");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (jenisForm.id) await api.put(`jenis-pembayaran/${jenisForm.id}`, body);
+      else await api.post("jenis-pembayaran/", body);
+      toast("success", "Jenis pembayaran disimpan");
+      setJenisForm({ id: null, nama: "", nominal: "", keterangan: "" });
+      await muatJenis();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal menyimpan jenis pembayaran"));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const hapusJenis = async (j) => {
+    const jawab = await Swal.fire({
+      icon: "warning",
+      title: "Hapus jenis pembayaran?",
+      text: j.nama,
+      showCancelButton: true,
+      confirmButtonText: "Hapus",
+      cancelButtonText: "Batal",
+    });
+    if (!jawab.isConfirmed) return;
+    try {
+      await api.delete(`jenis-pembayaran/${j.id}`);
+      toast("success", "Jenis pembayaran dihapus");
+      await muatJenis();
+    } catch (err) {
+      toast("error", pesanError(err, "Gagal menghapus jenis pembayaran"));
+    }
+  };
 
   return (
     <Main>
@@ -315,30 +530,29 @@ function Pembayaran() {
         <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mb-6">
             <div className="mb-2 flex items-center gap-2 text-sm text-slate-400 dark:text-slate-500">
-              <Link to="/home" className="transition hover:text-sky-500">
-                Dashboard
-              </Link>
+              <Link to="/home" className="transition hover:text-sky-500">Dashboard</Link>
               <span>/</span>
               <span className="font-medium text-slate-600 dark:text-slate-300">Pembayaran</span>
             </div>
-            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">
-              Pembayaran Siswa
-            </h1>
+            <h1 className="text-2xl font-bold text-slate-800 dark:text-white">Pembayaran</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Buat tagihan per siswa atau per kelas, catat pembayaran (boleh dicicil), dan cetak kuitansi.
+            </p>
           </div>
 
-          <div className="mb-4 flex gap-2">
+          <div className="mb-4 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900 sm:w-fit">
             {[
-              ["pembayaran", "Pembayaran"],
-              ["jenis", "Jenis Pembayaran"],
-            ].map(([key, label]) => (
+              ["tagihan", "Tagihan"],
+              ["jenis", "Jenis pembayaran"],
+            ].map(([id, label]) => (
               <button
-                key={key}
+                key={id}
                 type="button"
-                onClick={() => setTab(key)}
-                className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${
-                  tab === key
-                    ? "bg-sky-500 text-white"
-                    : "bg-white text-slate-600 hover:bg-sky-50 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                onClick={() => setTab(id)}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  tab === id
+                    ? "bg-sky-600 text-white shadow-sm"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`}
               >
                 {label}
@@ -347,323 +561,366 @@ function Pembayaran() {
           </div>
 
           {error && (
-            <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-600 dark:bg-rose-950 dark:text-rose-300">
-              {error}
-            </p>
+            <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>
           )}
 
-          {/* ===================== JENIS PEMBAYARAN ===================== */}
-          {tab === "jenis" && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <form onSubmit={simpanJenis} className={`${cardClass} space-y-3 lg:col-span-1`}>
-                <h2 className="font-semibold text-slate-800 dark:text-white">
-                  {jenisForm.id ? "Ubah" : "Tambah"} Jenis Pembayaran
-                </h2>
-                <label className="block">
-                  <span className={labelClass}>Nama</span>
-                  <input
-                    className={inputClass}
-                    placeholder="SPP Bulanan"
-                    value={jenisForm.nama}
-                    onChange={(e) => setJenisForm({ ...jenisForm, nama: e.target.value })}
-                  />
-                </label>
-                <label className="block">
-                  <span className={labelClass}>Nominal (Rp)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    className={inputClass}
-                    value={jenisForm.nominal}
-                    onChange={(e) => setJenisForm({ ...jenisForm, nominal: e.target.value })}
-                  />
-                </label>
-                <label className="block">
-                  <span className={labelClass}>Keterangan</span>
-                  <textarea
-                    rows={2}
-                    className={inputClass}
-                    value={jenisForm.keterangan}
-                    onChange={(e) => setJenisForm({ ...jenisForm, keterangan: e.target.value })}
-                  />
-                </label>
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-600"
-                  >
-                    Simpan
-                  </button>
-                  {jenisForm.id && (
-                    <button
-                      type="button"
-                      onClick={() => setJenisForm({ id: null, nama: "", nominal: "", keterangan: "" })}
-                      className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                    >
-                      Batal
-                    </button>
-                  )}
+          {/* ===================== TAGIHAN ===================== */}
+          {tab === "tagihan" && (
+            <div className="space-y-4">
+              <div className={cardClass}>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className={labelClass} htmlFor="pb-kelas">Kelas</label>
+                    <select id="pb-kelas" className={inputClass} value={kelasId} onChange={(e) => setKelasId(e.target.value)}>
+                      {kelasList.map((k) => (
+                        <option key={k.id} value={k.id}>{k.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass} htmlFor="pb-semester">Semester / tahun ajaran</label>
+                    <select id="pb-semester" className={inputClass} value={semesterId} onChange={(e) => setSemesterId(e.target.value)}>
+                      <option value="">Semester aktif</option>
+                      {semesterList.map((s) => (
+                        <option key={s.id} value={s.id}>{s.nama_semester ?? s.nama} {s.nama_tahun ? `(${s.nama_tahun})` : ""}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass} htmlFor="pb-status">Status</label>
+                    <select id="pb-status" className={inputClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                      <option value="">Semua</option>
+                      {Object.entries(STATUS).map(([v, [l]]) => (
+                        <option key={v} value={v}>{l}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
-              </form>
-
-              <div className={`${cardClass} lg:col-span-2`}>
-                {jenisList.length === 0 && (
-                  <p className="py-8 text-center text-sm text-slate-400">Belum ada jenis pembayaran.</p>
-                )}
-                <ul className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {jenisList.map((j) => (
-                    <li key={j.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                      <div>
-                        <p className="font-medium text-slate-800 dark:text-slate-100">{j.nama}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {rupiah(j.nominal)}
-                          {j.keterangan ? ` - ${j.keterangan}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex gap-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setJenisForm({
-                              id: j.id,
-                              nama: j.nama,
-                              nominal: String(j.nominal),
-                              keterangan: j.keterangan ?? "",
-                            })
-                          }
-                          className="rounded-lg px-3 py-1 text-xs font-semibold text-sky-600 transition hover:bg-sky-50 dark:hover:bg-slate-800"
-                        >
-                          Ubah
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => hapusJenis(j)}
-                          className="rounded-lg px-3 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950"
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {/* ===================== PEMBAYARAN ===================== */}
-          {tab === "pembayaran" && (
-            <>
-              <div className={`${cardClass} mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3`}>
-                <label>
-                  <span className={labelClass}>Kelas</span>
-                  <select className={inputClass} value={kelasId} onChange={(e) => setKelasId(e.target.value)}>
-                    <option value="">Semua kelas</option>
-                    {kelasList.map((k) => (
-                      <option key={k.id} value={k.id}>
-                        {k.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span className={labelClass}>Tahun ajaran (lewat semester)</span>
-                  <select className={inputClass} value={semesterId} onChange={(e) => setSemesterId(e.target.value)}>
-                    <option value="">Semua / semester aktif untuk catatan baru</option>
-                    {semesterList.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.nama_tahun} - {s.nama_semester}
-                        {s.is_active ? " (aktif)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  <span className={labelClass}>Status</span>
-                  <select className={inputClass} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                    <option value="">Semua status</option>
-                    {STATUS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
               </div>
 
-              <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {STATUS.map((s) => (
-                  <div key={s.value} className={cardClass}>
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{s.label}</p>
-                    <p className="mt-1 text-xl font-bold text-slate-800 dark:text-white">
-                      {rupiah(total[s.value])}
-                    </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[
+                  ["Total tagihan", ringkasan.tagihan, "text-slate-800 dark:text-white"],
+                  ["Sudah dibayar", ringkasan.dibayar, "text-emerald-600"],
+                  ["Sisa (tunggakan)", ringkasan.sisa, "text-rose-600"],
+                ].map(([label, nilai, warna]) => (
+                  <div key={label} className={cardClass}>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{label}</p>
+                    <p className={`mt-1 text-2xl font-bold ${warna}`}>{rupiah(nilai)}</p>
                   </div>
                 ))}
               </div>
 
-              <form onSubmit={tambahPembayaran} className={`${cardClass} mb-6`}>
-                <h2 className="mb-3 font-semibold text-slate-800 dark:text-white">Catat Pembayaran</h2>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <label>
-                    <span className={labelClass}>Siswa</span>
-                    <select
-                      className={inputClass}
-                      value={form.siswa_id}
-                      onChange={(e) => setForm({ ...form, siswa_id: e.target.value })}
-                    >
-                      {siswaList.length === 0 && <option value="">Pilih kelas dahulu</option>}
-                      {siswaList.map((s) => (
-                        <option key={s.siswa_id} value={s.siswa_id}>
-                          {s.nama} ({s.nis})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span className={labelClass}>Jenis</span>
-                    <select
-                      className={inputClass}
-                      value={form.jenis_pembayaran_id}
-                      onChange={(e) => setForm({ ...form, jenis_pembayaran_id: e.target.value })}
-                    >
-                      {jenisList.length === 0 && <option value="">Belum ada jenis</option>}
-                      {jenisList.map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {j.nama} ({rupiah(j.nominal)})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span className={labelClass}>Nominal (kosong = sesuai jenis)</span>
-                    <input
-                      type="number"
-                      min="0"
-                      className={inputClass}
-                      value={form.nominal}
-                      onChange={(e) => setForm({ ...form, nominal: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span className={labelClass}>Status</span>
-                    <select
-                      className={inputClass}
-                      value={form.status}
-                      onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    >
-                      {STATUS.map((s) => (
-                        <option key={s.value} value={s.value}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span className={labelClass}>Tanggal bayar</span>
-                    <input
-                      type="date"
-                      className={inputClass}
-                      disabled={form.status === "belum_lunas"}
-                      value={form.tanggal_pembayaran}
-                      onChange={(e) => setForm({ ...form, tanggal_pembayaran: e.target.value })}
-                    />
-                  </label>
-                  <label className="sm:col-span-2">
-                    <span className={labelClass}>Keterangan</span>
-                    <input
-                      className={inputClass}
-                      value={form.keterangan}
-                      onChange={(e) => setForm({ ...form, keterangan: e.target.value })}
-                    />
-                  </label>
-                  <div className="flex items-end">
-                    <button
-                      type="submit"
-                      className="w-full rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-600"
-                    >
-                      Simpan
-                    </button>
-                  </div>
-                </div>
-              </form>
-
               <div className={cardClass}>
-                <div className="mb-3 flex justify-end">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <button type="button" onClick={bukaTagihan} disabled={jenisList.length === 0} className={btnPrimary}>
+                    Buat tagihan
+                  </button>
                   <ExcelExport data={dataExcel} fileName="Data Pembayaran Siswa" />
                 </div>
+                {jenisList.length === 0 && (
+                  <p className="mb-3 text-sm text-amber-600">
+                    Tambahkan jenis pembayaran dulu di tab &quot;Jenis pembayaran&quot;.
+                  </p>
+                )}
+
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] text-left text-sm">
-                    <thead className="bg-sky-500 text-white">
-                      <tr>
-                        <th className="px-3 py-2">Siswa</th>
-                        <th className="px-3 py-2">Jenis</th>
-                        <th className="px-3 py-2">Tahun</th>
-                        <th className="px-3 py-2">Tanggal</th>
-                        <th className="px-3 py-2 text-right">Nominal</th>
-                        <th className="px-3 py-2">Status</th>
-                        <th className="px-3 py-2" />
+                  <table className="w-full min-w-[960px] text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                        <th className="px-3 py-2 font-medium">Siswa</th>
+                        <th className="px-3 py-2 font-medium">Jenis</th>
+                        <th className="px-3 py-2 font-medium">Tahun</th>
+                        <th className="px-3 py-2 text-right font-medium">Tagihan</th>
+                        <th className="px-3 py-2 text-right font-medium">Dibayar</th>
+                        <th className="px-3 py-2 text-right font-medium">Sisa</th>
+                        <th className="px-3 py-2 font-medium">Status</th>
+                        <th className="px-3 py-2 font-medium">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="text-slate-700 dark:text-slate-200">
+                    <tbody>
                       {loading && (
-                        <tr>
-                          <td colSpan={7} className="px-3 py-10 text-center text-slate-400">
-                            Memuat data...
-                          </td>
-                        </tr>
+                        <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">Memuat...</td></tr>
                       )}
                       {!loading && items.length === 0 && (
-                        <tr>
-                          <td colSpan={7} className="px-3 py-10 text-center text-slate-400">
-                            Belum ada data pembayaran.
-                          </td>
-                        </tr>
+                        <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">Belum ada tagihan.</td></tr>
                       )}
                       {!loading &&
-                        items.map((i) => (
-                          <tr key={i.id} className="border-b border-slate-100 dark:border-slate-800">
-                            <td className="px-3 py-2 font-medium">
-                              {i.nama_siswa}
-                              <span className="block text-xs text-slate-400">{i.nis}</span>
-                            </td>
-                            <td className="px-3 py-2">{i.nama_jenis}</td>
-                            <td className="px-3 py-2">{i.nama_tahun}</td>
-                            <td className="px-3 py-2">
-                              {i.tanggal_pembayaran ? String(i.tanggal_pembayaran).slice(0, 10) : "-"}
-                            </td>
-                            <td className="px-3 py-2 text-right">{rupiah(i.nominal)}</td>
-                            <td className="px-3 py-2">
-                              <select
-                                value={i.status}
-                                onChange={(e) => ubahStatus(i, e.target.value)}
-                                className={`rounded-full border-0 px-2 py-1 text-xs font-semibold ${badge(i.status).warna}`}
-                              >
-                                {STATUS.map((s) => (
-                                  <option key={s.value} value={s.value}>
-                                    {s.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <button
-                                type="button"
-                                onClick={() => hapusPembayaran(i)}
-                                className="rounded-lg px-2 py-1 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950"
-                              >
-                                Hapus
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        items.map((i) => {
+                          const [label, warna] = STATUS[i.status] ?? [i.status, "bg-slate-100 text-slate-600"];
+                          return (
+                            <tr key={i.id} className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200">
+                              <td className="px-3 py-2">
+                                <p className="font-medium">{i.nama_siswa}</p>
+                                <p className="text-xs text-slate-400">NIS {i.nis}</p>
+                              </td>
+                              <td className="px-3 py-2">{i.nama_jenis}</td>
+                              <td className="px-3 py-2">{i.nama_tahun}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{rupiah(i.nominal)}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{rupiah(i.dibayar)}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{rupiah(i.sisa)}</td>
+                              <td className="px-3 py-2">
+                                <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${warna}`}>{label}</span>
+                              </td>
+                              <td className="px-3 py-2">
+                                <div className="flex flex-wrap gap-1.5">
+                                  {i.sisa > 0 && (
+                                    <button type="button" onClick={() => bukaBayar(i)} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white transition hover:bg-emerald-700">Bayar</button>
+                                  )}
+                                  <button type="button" onClick={() => bukaRiwayat(i)} className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Riwayat</button>
+                                  <button type="button" onClick={() => bukaUbah(i)} className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Ubah</button>
+                                  {i.dibayar <= 0 && (
+                                    <button type="button" onClick={() => hapusTagihan(i)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950/40">Hapus</button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
                     </tbody>
                   </table>
                 </div>
               </div>
-            </>
+            </div>
+          )}
+
+          {/* ===================== JENIS PEMBAYARAN ===================== */}
+          {tab === "jenis" && (
+            <div className="grid gap-4 lg:grid-cols-3">
+              <form onSubmit={simpanJenis} className={`${cardClass} space-y-3 lg:col-span-1`}>
+                <h2 className="text-base font-semibold text-slate-800 dark:text-white">
+                  {jenisForm.id ? "Ubah jenis pembayaran" : "Tambah jenis pembayaran"}
+                </h2>
+                <div>
+                  <label className={labelClass} htmlFor="jn-nama">Nama</label>
+                  <input id="jn-nama" className={inputClass} value={jenisForm.nama} onChange={(e) => setJenisForm((f) => ({ ...f, nama: e.target.value }))} placeholder="Contoh: SPP Januari" />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="jn-nominal">Nominal standar</label>
+                  <input id="jn-nominal" type="number" min="1" className={inputClass} value={jenisForm.nominal} onChange={(e) => setJenisForm((f) => ({ ...f, nominal: e.target.value }))} />
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="jn-ket">Keterangan</label>
+                  <textarea id="jn-ket" rows={2} className={inputClass} value={jenisForm.keterangan} onChange={(e) => setJenisForm((f) => ({ ...f, keterangan: e.target.value }))} />
+                </div>
+                <div className="flex gap-2">
+                  <button type="submit" disabled={saving} className={btnPrimary}>{saving ? "Menyimpan..." : "Simpan"}</button>
+                  {jenisForm.id && (
+                    <button type="button" onClick={() => setJenisForm({ id: null, nama: "", nominal: "", keterangan: "" })} className={btnGhost}>Batal</button>
+                  )}
+                </div>
+              </form>
+
+              <div className={`${cardClass} overflow-x-auto lg:col-span-2`}>
+                <table className="w-full min-w-[480px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      <th className="px-3 py-2 font-medium">Nama</th>
+                      <th className="px-3 py-2 text-right font-medium">Nominal</th>
+                      <th className="px-3 py-2 font-medium">Keterangan</th>
+                      <th className="px-3 py-2 font-medium">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {jenisList.length === 0 && (
+                      <tr><td colSpan={4} className="px-3 py-8 text-center text-slate-400">Belum ada jenis pembayaran.</td></tr>
+                    )}
+                    {jenisList.map((j) => (
+                      <tr key={j.id} className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200">
+                        <td className="px-3 py-2 font-medium">{j.nama}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{rupiah(j.nominal)}</td>
+                        <td className="px-3 py-2">{j.keterangan || "-"}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex gap-1.5">
+                            <button type="button" onClick={() => setJenisForm({ id: j.id, nama: j.nama, nominal: String(j.nominal), keterangan: j.keterangan ?? "" })} className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Ubah</button>
+                            <button type="button" onClick={() => hapusJenis(j)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950/40">Hapus</button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </div>
       </div>
+
+      {/* ===================== MODAL: BUAT TAGIHAN ===================== */}
+      {modal?.jenis === "tagihan" && (
+        <Modal judul="Buat tagihan" onClose={() => setModal(null)}>
+          <form onSubmit={simpanTagihan} className="space-y-3">
+            <div className="flex gap-1 rounded-lg border border-slate-200 p-1 dark:border-slate-700">
+              {[
+                ["kelas", "Seluruh kelas"],
+                ["siswa", "Satu siswa"],
+              ].map(([v, l]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setFormTagihan((f) => ({ ...f, mode: v }))}
+                  className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                    formTagihan.mode === v ? "bg-sky-600 text-white" : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Kelas: <strong>{kelasList.find((k) => String(k.id) === kelasId)?.label ?? "-"}</strong>
+              {formTagihan.mode === "kelas" && " — siswa yang sudah punya tagihan jenis ini dilewati."}
+            </p>
+
+            {formTagihan.mode === "siswa" && (
+              <div>
+                <label className={labelClass} htmlFor="tg-siswa">Siswa</label>
+                <select id="tg-siswa" className={inputClass} value={formTagihan.siswa_id} onChange={(e) => setFormTagihan((f) => ({ ...f, siswa_id: e.target.value }))}>
+                  {siswaList.map((s) => (
+                    <option key={s.siswa_id} value={s.siswa_id}>{s.nama} ({s.nis})</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <label className={labelClass} htmlFor="tg-jenis">Jenis pembayaran</label>
+              <select id="tg-jenis" className={inputClass} value={formTagihan.jenis_pembayaran_id} onChange={(e) => setFormTagihan((f) => ({ ...f, jenis_pembayaran_id: e.target.value }))}>
+                {jenisList.map((j) => (
+                  <option key={j.id} value={j.id}>{j.nama} ({rupiah(j.nominal)})</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="tg-nominal">Nominal (kosongkan untuk nominal standar)</label>
+              <input id="tg-nominal" type="number" min="0" className={inputClass} value={formTagihan.nominal} onChange={(e) => setFormTagihan((f) => ({ ...f, nominal: e.target.value }))} />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="tg-ket">Keterangan</label>
+              <input id="tg-ket" className={inputClass} value={formTagihan.keterangan} onChange={(e) => setFormTagihan((f) => ({ ...f, keterangan: e.target.value }))} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModal(null)} className={btnGhost}>Batal</button>
+              <button type="submit" disabled={saving} className={btnPrimary}>{saving ? "Menyimpan..." : "Buat tagihan"}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ===================== MODAL: BAYAR ===================== */}
+      {modal?.jenis === "bayar" && (
+        <Modal judul="Catat pembayaran" onClose={() => setModal(null)}>
+          <form onSubmit={simpanBayar} className="space-y-3">
+            <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+              <p className="font-medium text-slate-800 dark:text-white">{modal.item.nama_siswa} — {modal.item.nama_jenis}</p>
+              <p className="mt-1 text-slate-500 dark:text-slate-400">
+                Tagihan {rupiah(modal.item.nominal)} • Dibayar {rupiah(modal.item.dibayar)} • <strong>Sisa {rupiah(modal.item.sisa)}</strong>
+              </p>
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="by-jumlah">Jumlah dibayar</label>
+              <div className="flex gap-2">
+                <input id="by-jumlah" type="number" min="1" max={modal.item.sisa} required className={inputClass} value={formBayar.jumlah} onChange={(e) => setFormBayar((f) => ({ ...f, jumlah: e.target.value }))} />
+                <button type="button" onClick={() => setFormBayar((f) => ({ ...f, jumlah: String(modal.item.sisa) }))} className={`${btnGhost} whitespace-nowrap`}>Lunasi</button>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className={labelClass} htmlFor="by-tanggal">Tanggal bayar</label>
+                <input id="by-tanggal" type="date" max={hariIni()} required className={inputClass} value={formBayar.tanggal} onChange={(e) => setFormBayar((f) => ({ ...f, tanggal: e.target.value }))} />
+              </div>
+              <div>
+                <label className={labelClass} htmlFor="by-metode">Metode</label>
+                <select id="by-metode" className={inputClass} value={formBayar.metode} onChange={(e) => setFormBayar((f) => ({ ...f, metode: e.target.value }))}>
+                  <option value="tunai">Tunai</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="by-ket">Keterangan</label>
+              <input id="by-ket" className={inputClass} value={formBayar.keterangan} onChange={(e) => setFormBayar((f) => ({ ...f, keterangan: e.target.value }))} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModal(null)} className={btnGhost}>Batal</button>
+              <button type="submit" disabled={saving} className={btnPrimary}>{saving ? "Menyimpan..." : "Simpan pembayaran"}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {/* ===================== MODAL: RIWAYAT ===================== */}
+      {modal?.jenis === "riwayat" && (
+        <Modal judul={`Riwayat pembayaran — ${modal.item.nama_siswa}`} onClose={() => setModal(null)} lebar="max-w-2xl">
+          <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{modal.item.nama_jenis} ({modal.item.nama_tahun})</p>
+          {riwayat.ringkas && (
+            <div className="mb-4 grid grid-cols-3 gap-3 text-sm">
+              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><p className="text-xs text-slate-400">Tagihan</p><p className="font-semibold">{rupiah(riwayat.ringkas.nominal)}</p></div>
+              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><p className="text-xs text-slate-400">Dibayar</p><p className="font-semibold text-emerald-600">{rupiah(riwayat.ringkas.dibayar)}</p></div>
+              <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60"><p className="text-xs text-slate-400">Sisa</p><p className="font-semibold text-rose-600">{rupiah(riwayat.ringkas.sisa)}</p></div>
+            </div>
+          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  <th className="px-2 py-2 font-medium">Kuitansi</th>
+                  <th className="px-2 py-2 font-medium">Tanggal</th>
+                  <th className="px-2 py-2 text-right font-medium">Jumlah</th>
+                  <th className="px-2 py-2 font-medium">Metode</th>
+                  <th className="px-2 py-2 font-medium">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {riwayat.loading && (
+                  <tr><td colSpan={5} className="px-2 py-6 text-center text-slate-400">Memuat...</td></tr>
+                )}
+                {!riwayat.loading && riwayat.data.length === 0 && (
+                  <tr><td colSpan={5} className="px-2 py-6 text-center text-slate-400">Belum ada pembayaran.</td></tr>
+                )}
+                {riwayat.data.map((c) => (
+                  <tr key={c.id} className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200">
+                    <td className="px-2 py-2 font-medium">{c.nomor_kuitansi}</td>
+                    <td className="whitespace-nowrap px-2 py-2">{formatTanggal(c.tanggal_bayar)}</td>
+                    <td className="px-2 py-2 text-right tabular-nums">{rupiah(c.jumlah)}</td>
+                    <td className="px-2 py-2 capitalize">{c.metode}</td>
+                    <td className="px-2 py-2">
+                      <div className="flex gap-1.5">
+                        <button type="button" onClick={() => cetakKuitansi(c.id)} className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">Cetak</button>
+                        <button type="button" onClick={() => batalkanBayar(c)} className="rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 transition hover:bg-rose-50 dark:hover:bg-rose-950/40">Batalkan</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Modal>
+      )}
+
+      {/* ===================== MODAL: UBAH TAGIHAN ===================== */}
+      {modal?.jenis === "ubah" && (
+        <Modal judul="Ubah tagihan" onClose={() => setModal(null)}>
+          <form onSubmit={simpanUbah} className="space-y-3">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {modal.item.nama_siswa} — {modal.item.nama_jenis}. Nominal tidak boleh lebih kecil dari yang sudah dibayar ({rupiah(modal.item.dibayar)}).
+            </p>
+            <div>
+              <label className={labelClass} htmlFor="ub-nominal">Nominal tagihan</label>
+              <input id="ub-nominal" type="number" min="1" required className={inputClass} value={formUbah.nominal} onChange={(e) => setFormUbah((f) => ({ ...f, nominal: e.target.value }))} />
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="ub-ket">Keterangan</label>
+              <input id="ub-ket" className={inputClass} value={formUbah.keterangan} onChange={(e) => setFormUbah((f) => ({ ...f, keterangan: e.target.value }))} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setModal(null)} className={btnGhost}>Batal</button>
+              <button type="submit" disabled={saving} className={btnPrimary}>{saving ? "Menyimpan..." : "Simpan"}</button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </Main>
   );
 }

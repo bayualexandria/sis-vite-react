@@ -25,7 +25,7 @@ const templateModal = withReactContent(Swal).mixin({
   },
 });
 
-function LoginViaSocialMedia() {
+function LoginViaSocialMedia({ tipe = "admin" }) {
   const [loading, setLoading] = useState(false);
   const [user, setuser] = useState(false);
 
@@ -34,7 +34,7 @@ function LoginViaSocialMedia() {
       // Server memverifikasi ID token Google sendiri; email/id tidak dikirim dari klien.
       let response = await api
         .post(
-          "auth/google/admin",
+          `auth/google/${tipe}`,
           { credential: credentialResponse.credential },
           { withCredentials: true },
         )

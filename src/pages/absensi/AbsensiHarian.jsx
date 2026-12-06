@@ -22,6 +22,7 @@ const labelClass =
 
 const STATUS_BADGE = {
   H: "bg-emerald-100 text-emerald-700",
+  T: "bg-orange-100 text-orange-700",
   S: "bg-amber-100 text-amber-700",
   I: "bg-sky-100 text-sky-700",
   A: "bg-rose-100 text-rose-700",
@@ -141,7 +142,7 @@ function AbsensiHarian() {
   };
 
   const ringkasan = useMemo(() => {
-    const hitung = { H: 0, S: 0, I: 0, A: 0, kosong: 0 };
+    const hitung = { H: 0, T: 0, S: 0, I: 0, A: 0, kosong: 0 };
     data.forEach((d) => {
       if (d.kode && hitung[d.kode] !== undefined) hitung[d.kode] += 1;
       else hitung.kosong += 1;
@@ -230,7 +231,10 @@ function AbsensiHarian() {
           {adaAbsensi && data.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2 text-xs font-medium">
               <span className="rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
-                Hadir {ringkasan.H}
+                Hadir {ringkasan.H + ringkasan.T}
+              </span>
+              <span className="rounded-full bg-orange-100 px-3 py-1 text-orange-700">
+                Terlambat {ringkasan.T}
               </span>
               <span className="rounded-full bg-amber-100 px-3 py-1 text-amber-700">
                 Sakit {ringkasan.S}

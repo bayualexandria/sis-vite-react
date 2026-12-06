@@ -8,6 +8,7 @@ import api from "../../utils/repositories";
 import repoimages from "../../utils/repoimages";
 import logo from "../../assets/images/logo-pendidikan.png";
 import ChangePassword from "../../pages/profile/ChangePassword";
+import { halamanLogin, adalahSiswa, urlLogout } from "../../utils/halamanLogin";
 
 const SwalReact = withReactContent(Swal);
 
@@ -102,7 +103,7 @@ function Header() {
     try {
       setLoading(true);
 
-      const response = await api.get(`user/${username}/guru`, {
+      const response = await api.get(adalahSiswa() ? "saya/profil" : `user/${username}/guru`, {
         withCredentials: true,
       });
 
@@ -122,6 +123,7 @@ function Header() {
           title: "Koneksi ke server terputus. Mohon hubungi administrator.",
         });
 
+        const loginTujuan = halamanLogin();
         localStorage.removeItem("username");
         localStorage.removeItem("id_user");
         localStorage.removeItem("is_logged_in");
@@ -132,7 +134,7 @@ function Header() {
           console.error("Gagal menghapus access token:", logoutError);
         }
 
-        navigate("/login", { replace: true });
+        navigate(loginTujuan, { replace: true });
       }
     } finally {
       setLoading(false);
@@ -190,7 +192,7 @@ function Header() {
 
     try {
       await api.post(
-        "/logout-admin",
+        urlLogout(),
         {},
         {
           withCredentials: true,
@@ -199,11 +201,12 @@ function Header() {
     } catch (error) {
       console.error("Logout API error:", error);
     } finally {
+      const loginTujuan = halamanLogin();
       localStorage.removeItem("username");
       localStorage.removeItem("id_user");
       localStorage.removeItem("is_logged_in");
 
-      navigate("/login", {
+      navigate(loginTujuan, {
         replace: true,
       });
     }
@@ -759,7 +762,7 @@ function Header() {
                 {/* PROFILE */}
 
                 <Link
-                  to="/profile"
+                  to={adalahSiswa() ? "/change-password" : "/profile"}
                   onClick={() => setShowMenu(false)}
                   className="
                     group flex items-center gap-3
