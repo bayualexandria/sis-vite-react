@@ -3,14 +3,19 @@ import { Link } from "react-router-dom";
 
 import Main from "../../components/Main/Main";
 import api from "../../utils/repositories";
+import repo from "../../utils/repo";
+import { Pager, SearchInput, useTableSearchPagination } from "../../components/table/TableControls";
 
 /* =========================================================
    Absensi harian per kelas + input manual Sakit / Izin / Alpa
    (admin dan wali kelas)
    GET  absensi/harian?kelas_id=&tanggal=
-   POST absensi/manual
+   POST absensi/manual   (multipart bila ada lampiran)
+   GET  absensi/lampiran/:id   (unduh surat)
    Hari Minggu dan hari libur tidak ada absensi.
    Status HADIR hanya lewat pemindaian QR.
+   Sakit wajib melampirkan surat (PDF/JPG/PNG); Izin boleh dengan atau
+   tanpa surat.
 ========================================================= */
 
 const inputClass =
@@ -27,6 +32,9 @@ const STATUS_BADGE = {
   I: "bg-sky-100 text-sky-700",
   A: "bg-rose-100 text-rose-700",
 };
+
+const TIPE_SURAT_SAH = [".pdf", ".jpg", ".jpeg", ".png"];
+const UKURAN_MAKS_SURAT = 5 * 1024 * 1024; // 5 MB, sama dengan batas di backend
 
 const potongJam = (jam) => (jam ? String(jam).slice(0, 5) : "");
 
@@ -49,7 +57,7 @@ function AbsensiHarian() {
   const [loading, setLoading] = useState(false);
   const [pesan, setPesan] = useState(null); // { jenis: "ok" | "error", teks }
 
-  // Isian per baris: { [siswa_kelas_id]: { status, keterangan } }
+  // Isian per baris: { [siswa_kelas_id]: { status, keterangan, file, errorFile } }
   const [isian, setIsian] = useState({});
   const [menyimpan, setMenyimpan] = useState(null);
 
@@ -107,22 +115,52 @@ function AbsensiHarian() {
     muat();
   }, [muat]);
 
-  const ubahIsian = (id, kunci, nilai) =>
+  const ubahIsian = (id, perubahan) =>
     setIsian((s) => ({
       ...s,
-      [id]: { status: "S", keterangan: "", ...s[id], [kunci]: nilai },
+      [id]: { status: "S", keterangan: "", file: null, errorFile: "", ...s[id], ...perubahan },
     }));
 
+  const pilihFile = (id, fileList) => {
+    const file = fileList?.[0] ?? null;
+    if (!file) {
+      ubahIsian(id, { file: null, errorFile: "" });
+      return;
+    }
+    const ext = `.${file.name.split(".").pop()?.toLowerCase()}`;
+    if (!TIPE_SURAT_SAH.includes(ext)) {
+      ubahIsian(id, { file: null, errorFile: "Format surat harus PDF, JPG, atau PNG." });
+      return;
+    }
+    if (file.size > UKURAN_MAKS_SURAT) {
+      ubahIsian(id, { file: null, errorFile: "Ukuran surat maksimal 5 MB." });
+      return;
+    }
+    ubahIsian(id, { file, errorFile: "" });
+  };
+
   const simpan = async (item) => {
-    const nilai = { status: "S", keterangan: "", ...isian[item.siswa_kelas_id] };
+    const nilai = { status: "S", keterangan: "", file: null, ...isian[item.siswa_kelas_id] };
+
+    if (nilai.status === "S" && !nilai.file && !item.ada_lampiran) {
+      ubahIsian(item.siswa_kelas_id, { errorFile: "Surat sakit wajib diunggah." });
+      return;
+    }
+
     setMenyimpan(item.siswa_kelas_id);
     setPesan(null);
     try {
-      const res = await api.post("absensi/manual", {
-        siswa_kelas_id: item.siswa_kelas_id,
-        tanggal,
-        status: nilai.status,
-        keterangan: nilai.keterangan,
+      const form = new FormData();
+      form.append("siswa_kelas_id", item.siswa_kelas_id);
+      form.append("tanggal", tanggal);
+      form.append("status", nilai.status);
+      form.append("keterangan", nilai.keterangan);
+      if (nilai.status !== "A" && nilai.file) {
+        form.append("lampiran", nilai.file);
+      }
+
+      const res = await api.post("absensi/manual", form, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
       setPesan({
         jenis: "ok",
@@ -150,6 +188,14 @@ function AbsensiHarian() {
     return hitung;
   }, [data]);
 
+  const carian = useTableSearchPagination(
+    data,
+    (item, kata) =>
+      String(item.nis).toLowerCase().includes(kata) ||
+      item.nama.toLowerCase().includes(kata),
+    10,
+  );
+
   return (
     <Main>
       <div className="min-h-screen bg-slate-100 pt-[76px] dark:bg-slate-950 lg:ml-64">
@@ -170,7 +216,8 @@ function AbsensiHarian() {
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Lihat kehadiran siswa per hari dan catat Sakit, Izin, atau Alpa
               bagi siswa yang tidak memindai QR. Status Hadir hanya lewat
-              pemindaian.
+              pemindaian. Sakit wajib melampirkan surat (PDF, JPG, atau PNG);
+              Izin boleh dengan atau tanpa surat.
             </p>
           </div>
 
@@ -251,8 +298,16 @@ function AbsensiHarian() {
             </div>
           )}
 
+          <div className="mb-3">
+            <SearchInput
+              value={carian.search}
+              onChange={carian.setSearch}
+              placeholder="Cari NIS atau nama siswa..."
+            />
+          </div>
+
           <div className={`${cardClass} overflow-x-auto`}>
-            <table className="w-full min-w-[860px] text-left text-sm">
+            <table className="w-full min-w-[920px] text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 dark:border-slate-800 dark:text-slate-400">
                   <th className="px-3 py-2 font-medium">Nama</th>
@@ -278,15 +333,26 @@ function AbsensiHarian() {
                     </td>
                   </tr>
                 )}
+                {!loading && data.length > 0 && carian.items.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-8 text-center text-slate-400">
+                      Tidak ada siswa yang cocok dengan pencarian.
+                    </td>
+                  </tr>
+                )}
                 {!loading &&
-                  data.map((item) => {
+                  carian.items.map((item) => {
                     const dipindai = Boolean(item.jam_masuk);
                     const bisaDicatat = adaAbsensi && !dipindai;
                     const nilai = {
                       status: "S",
                       keterangan: "",
+                      file: null,
+                      errorFile: "",
                       ...isian[item.siswa_kelas_id],
                     };
+                    const wajibSurat = nilai.status === "S" && !item.ada_lampiran;
+
                     return (
                       <tr
                         key={item.siswa_kelas_id}
@@ -313,6 +379,16 @@ function AbsensiHarian() {
                               {item.keterangan}
                             </p>
                           )}
+                          {item.ada_lampiran && (
+                            <a
+                              href={`${repo}api/absensi/lampiran/${item.absensi_id}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-sky-600 hover:underline"
+                            >
+                              Lihat surat
+                            </a>
+                          )}
                         </td>
                         <td className="px-3 py-2 tabular-nums">
                           {potongJam(item.jam_masuk) || "-"}
@@ -322,35 +398,68 @@ function AbsensiHarian() {
                         </td>
                         <td className="px-3 py-2">
                           {bisaDicatat ? (
-                            <div className="flex flex-wrap items-center gap-2">
-                              <select
-                                aria-label={`Status ${item.nama}`}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-                                value={nilai.status}
-                                onChange={(e) =>
-                                  ubahIsian(item.siswa_kelas_id, "status", e.target.value)
-                                }
-                              >
-                                <option value="S">Sakit</option>
-                                <option value="I">Izin</option>
-                                <option value="A">Alpa</option>
-                              </select>
-                              <input
-                                aria-label={`Keterangan ${item.nama}`}
-                                className="w-40 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
-                                placeholder="Keterangan"
-                                value={nilai.keterangan}
-                                onChange={(e) =>
-                                  ubahIsian(item.siswa_kelas_id, "keterangan", e.target.value)
-                                }
-                              />
+                            <div className="flex w-full max-w-sm flex-col gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                  aria-label={`Status ${item.nama}`}
+                                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                                  value={nilai.status}
+                                  onChange={(e) =>
+                                    ubahIsian(item.siswa_kelas_id, { status: e.target.value })
+                                  }
+                                >
+                                  <option value="S">Sakit</option>
+                                  <option value="I">Izin</option>
+                                  <option value="A">Alpa</option>
+                                </select>
+                                <input
+                                  aria-label={`Keterangan ${item.nama}`}
+                                  className="w-40 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-900"
+                                  placeholder="Keterangan"
+                                  value={nilai.keterangan}
+                                  onChange={(e) =>
+                                    ubahIsian(item.siswa_kelas_id, { keterangan: e.target.value })
+                                  }
+                                />
+                              </div>
+
+                              {nilai.status !== "A" && (
+                                <div>
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                    <input
+                                      type="file"
+                                      accept=".pdf,.jpg,.jpeg,.png"
+                                      className="hidden"
+                                      onChange={(e) =>
+                                        pilihFile(item.siswa_kelas_id, e.target.files)
+                                      }
+                                    />
+                                    <span className="rounded-lg border border-slate-300 px-2.5 py-1 font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                                      {nilai.file
+                                        ? "Ganti surat"
+                                        : wajibSurat
+                                          ? "Unggah surat (wajib)"
+                                          : "Unggah surat (opsional)"}
+                                    </span>
+                                    {nilai.file && (
+                                      <span className="truncate" title={nilai.file.name}>
+                                        {nilai.file.name}
+                                      </span>
+                                    )}
+                                  </label>
+                                  {nilai.errorFile && (
+                                    <p className="mt-1 text-xs text-rose-600">{nilai.errorFile}</p>
+                                  )}
+                                </div>
+                              )}
+
                               <button
                                 type="button"
                                 disabled={menyimpan === item.siswa_kelas_id}
                                 onClick={() => simpan(item)}
-                                className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-sky-700 disabled:opacity-60"
+                                className="self-start rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-sky-700 disabled:opacity-60"
                               >
-                                {menyimpan === item.siswa_kelas_id ? "..." : "Simpan"}
+                                {menyimpan === item.siswa_kelas_id ? "Menyimpan..." : "Simpan"}
                               </button>
                             </div>
                           ) : (
@@ -364,6 +473,13 @@ function AbsensiHarian() {
                   })}
               </tbody>
             </table>
+            <Pager
+              page={carian.page}
+              totalPages={carian.totalPages}
+              total={carian.total}
+              perPage={carian.perPage}
+              onChange={carian.setPage}
+            />
           </div>
         </div>
       </div>

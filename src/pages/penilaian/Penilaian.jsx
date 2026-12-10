@@ -39,8 +39,7 @@ const predikat = (nilai) => {
   return "E";
 };
 
-const pesanError = (err, cadangan) =>
-  err?.response?.data?.message ?? cadangan;
+const pesanError = (err, cadangan) => err?.response?.data?.message ?? cadangan;
 
 function Penilaian() {
   const [kelasList, setKelasList] = useState([]);
@@ -109,7 +108,9 @@ function Penilaian() {
         setKelasList(kelas);
         if (kelas.length) setKelasId(String(kelas[0].id));
 
-        const semester = Array.isArray(semesterRes?.data) ? semesterRes.data : [];
+        const semester = Array.isArray(semesterRes?.data)
+          ? semesterRes.data
+          : [];
         setSemesterList(semester);
         const aktif = semester.find((s) => s.is_active);
         if (aktif) setSemesterId(String(aktif.id));
@@ -186,31 +187,29 @@ function Penilaian() {
   // ---------------------------------------------------------
   // Nilai siswa untuk penilaian terpilih
   // ---------------------------------------------------------
-  const muatNilai = useCallback(
-    async (id) => {
-      setSelectedId(id);
-      setLoadingNilai(true);
-      setError("");
-      try {
-        const res = await api.get(`penilaian/${id}/nilai`);
-        setRows(
-          (res.data?.data ?? []).map((r) => ({
-            siswa_id: r.siswa_id,
-            nis: r.nis,
-            nama: r.nama,
-            nilai: r.nilai === null || r.nilai === undefined ? "" : String(r.nilai),
-            catatan: r.catatan ?? "",
-          })),
-        );
-      } catch (err) {
-        setRows([]);
-        setError(pesanError(err, "Gagal mengambil nilai siswa."));
-      } finally {
-        setLoadingNilai(false);
-      }
-    },
-    [],
-  );
+  const muatNilai = useCallback(async (id) => {
+    setSelectedId(id);
+    setLoadingNilai(true);
+    setError("");
+    try {
+      const res = await api.get(`penilaian/${id}/nilai`);
+      setRows(
+        (res.data?.data ?? []).map((r) => ({
+          siswa_id: r.siswa_id,
+          nis: r.nis,
+          nama: r.nama,
+          nilai:
+            r.nilai === null || r.nilai === undefined ? "" : String(r.nilai),
+          catatan: r.catatan ?? "",
+        })),
+      );
+    } catch (err) {
+      setRows([]);
+      setError(pesanError(err, "Gagal mengambil nilai siswa."));
+    } finally {
+      setLoadingNilai(false);
+    }
+  }, []);
 
   const ubahBaris = (siswaId, field, value) =>
     setRows((prev) =>
@@ -351,7 +350,9 @@ function Penilaian() {
           </div>
 
           {/* Filter */}
-          <div className={`${cardClass} mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2`}>
+          <div
+            className={`${cardClass} mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2`}
+          >
             <label>
               <span className={labelClass}>Kelas</span>
               <select
@@ -359,7 +360,9 @@ function Penilaian() {
                 value={kelasId}
                 onChange={(e) => setKelasId(e.target.value)}
               >
-                {kelasList.length === 0 && <option value="">Belum ada kelas</option>}
+                {kelasList.length === 0 && (
+                  <option value="">Belum ada kelas</option>
+                )}
                 {kelasList.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.label}
@@ -395,7 +398,10 @@ function Penilaian() {
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
             {/* Kolom kiri: daftar dan tambah penilaian */}
             <div className="space-y-6 xl:col-span-1">
-              <form onSubmit={tambahPenilaian} className={`${cardClass} space-y-3`}>
+              <form
+                onSubmit={tambahPenilaian}
+                className={`${cardClass} space-y-3`}
+              >
                 <h2 className="font-semibold text-slate-800 dark:text-white">
                   Tambah Penilaian
                 </h2>
@@ -436,7 +442,9 @@ function Penilaian() {
                       type="date"
                       className={inputClass}
                       value={form.tanggal}
-                      onChange={(e) => setForm({ ...form, tanggal: e.target.value })}
+                      onChange={(e) =>
+                        setForm({ ...form, tanggal: e.target.value })
+                      }
                     />
                   </label>
                 </div>
@@ -483,7 +491,9 @@ function Penilaian() {
                 </h2>
 
                 {loadingList && (
-                  <p className="py-6 text-center text-sm text-slate-400">Memuat...</p>
+                  <p className="py-6 text-center text-sm text-slate-400">
+                    Memuat...
+                  </p>
                 )}
 
                 {!loadingList && penilaianList.length === 0 && (
@@ -511,8 +521,9 @@ function Penilaian() {
                           {p.nama_penilaian}
                         </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {p.kode_jenis_penilaian} - {String(p.tanggal).slice(0, 10)} -{" "}
-                          {p.jumlah_nilai} nilai terisi
+                          {p.kode_jenis_penilaian} -{" "}
+                          {String(p.tanggal).slice(0, 10)} - {p.jumlah_nilai}{" "}
+                          nilai terisi
                         </p>
                       </button>
                       <button
@@ -543,8 +554,8 @@ function Penilaian() {
                           {terpilih.nama_penilaian}
                         </h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">
-                          {terpilih.nama_mapel} - {terpilih.nama_kelas} {terpilih.jurusan}{" "}
-                          - {terpilih.nama_guru}
+                          {terpilih.nama_mapel} - {terpilih.nama_kelas}{" "}
+                          {terpilih.jurusan} - {terpilih.nama_guru}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -599,7 +610,10 @@ function Penilaian() {
                         <tbody className="text-slate-700 dark:text-slate-200">
                           {loadingNilai && (
                             <tr>
-                              <td colSpan={6} className="px-3 py-10 text-center text-slate-400">
+                              <td
+                                colSpan={6}
+                                className="px-3 py-10 text-center text-slate-400"
+                              >
                                 Memuat data...
                               </td>
                             </tr>
@@ -607,7 +621,10 @@ function Penilaian() {
 
                           {!loadingNilai && rows.length === 0 && (
                             <tr>
-                              <td colSpan={6} className="px-3 py-10 text-center text-slate-400">
+                              <td
+                                colSpan={6}
+                                className="px-3 py-10 text-center text-slate-400"
+                              >
                                 Belum ada siswa aktif di kelas ini.
                               </td>
                             </tr>
@@ -621,7 +638,9 @@ function Penilaian() {
                               >
                                 <td className="px-3 py-2">{i + 1}</td>
                                 <td className="px-3 py-2">{r.nis}</td>
-                                <td className="px-3 py-2 font-medium">{r.nama}</td>
+                                <td className="px-3 py-2 font-medium">
+                                  {r.nama}
+                                </td>
                                 <td className="px-3 py-2">
                                   <input
                                     type="number"
@@ -631,7 +650,11 @@ function Penilaian() {
                                     className={inputClass}
                                     value={r.nilai}
                                     onChange={(e) =>
-                                      ubahBaris(r.siswa_id, "nilai", e.target.value)
+                                      ubahBaris(
+                                        r.siswa_id,
+                                        "nilai",
+                                        e.target.value,
+                                      )
                                     }
                                   />
                                 </td>
@@ -644,7 +667,11 @@ function Penilaian() {
                                     className={inputClass}
                                     value={r.catatan}
                                     onChange={(e) =>
-                                      ubahBaris(r.siswa_id, "catatan", e.target.value)
+                                      ubahBaris(
+                                        r.siswa_id,
+                                        "catatan",
+                                        e.target.value,
+                                      )
                                     }
                                   />
                                 </td>

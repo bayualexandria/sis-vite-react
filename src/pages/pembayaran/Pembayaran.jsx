@@ -5,6 +5,8 @@ import Swal from "sweetalert2";
 import Main from "../../components/Main/Main";
 import ExcelExport from "../../components/laporan/excel/ExcelExport";
 import api from "../../utils/repositories";
+import repoimages from "../../utils/repoimages";
+import { Pager, SearchInput, useTableSearchPagination } from "../../components/table/TableControls";
 
 /* =========================================================
    Pembayaran siswa (admin)
@@ -56,6 +58,26 @@ const formatTanggal = (nilai) => {
     month: "long",
     year: "numeric",
   });
+};
+
+// Angka ke terbilang (rupiah), untuk baris "Terbilang" pada kuitansi.
+const SATUAN = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan"];
+function terbilang(n) {
+  n = Math.floor(Math.abs(Number(n) || 0));
+  if (n === 0) return "nol";
+  if (n < 10) return SATUAN[n];
+  if (n < 20) return (n === 10 ? "sepuluh" : n === 11 ? "sebelas" : `${SATUAN[n - 10]} belas`);
+  if (n < 100) return `${SATUAN[Math.floor(n / 10)]} puluh${n % 10 ? ` ${terbilang(n % 10)}` : ""}`;
+  if (n < 200) return `seratus${n % 100 ? ` ${terbilang(n % 100)}` : ""}`;
+  if (n < 1000) return `${SATUAN[Math.floor(n / 100)]} ratus${n % 100 ? ` ${terbilang(n % 100)}` : ""}`;
+  if (n < 2000) return `seribu${n % 1000 ? ` ${terbilang(n % 1000)}` : ""}`;
+  if (n < 1000000) return `${terbilang(Math.floor(n / 1000))} ribu${n % 1000 ? ` ${terbilang(n % 1000)}` : ""}`;
+  if (n < 1000000000) return `${terbilang(Math.floor(n / 1000000))} juta${n % 1000000 ? ` ${terbilang(n % 1000000)}` : ""}`;
+  return `${terbilang(Math.floor(n / 1000000000))} miliar${n % 1000000000 ? ` ${terbilang(n % 1000000000)}` : ""}`;
+}
+const rupiahTerbilang = (n) => {
+  const t = terbilang(n);
+  return `${t.charAt(0).toUpperCase()}${t.slice(1)} rupiah`;
 };
 
 // Hindari HTML dari data pengguna ikut dieksekusi di jendela cetak
@@ -115,43 +137,141 @@ async function cetakKuitansi(cicilanId) {
   try {
     const res = await api.get(`pembayaran/cicilan/${cicilanId}/kuitansi`);
     const k = res.data?.data;
-    const statusLabel = (STATUS[k.status] ?? [k.status])[0];
+    const [statusLabel, statusWarna] = STATUS[k.status] ?? [k.status, "#64748b"];
+    const logo = k.logo_sekolah ? `${repoimages}${k.logo_sekolah}` : "";
+    const lunas = k.status === "lunas";
 
     jendela.document.open();
     jendela.document.write(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <title>Kuitansi ${esc(k.nomor_kuitansi)}</title>
 <style>
-  body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:32px;}
-  .kop{text-align:center;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:18px}
-  .kop h1{margin:0;font-size:18px} .kop p{margin:2px 0 0;font-size:12px}
-  h2{text-align:center;font-size:16px;margin:0 0 4px}
-  .no{text-align:center;font-size:12px;margin-bottom:16px;color:#444}
-  table{width:100%;border-collapse:collapse;font-size:13px}
-  td{padding:6px 4px;vertical-align:top} td.l{width:170px;color:#444}
-  .jumlah{margin:18px 0;border:1px solid #111;padding:10px 14px;font-size:16px;font-weight:bold}
-  .ttd{margin-top:36px;display:flex;justify-content:flex-end;font-size:13px}
-  .ttd div{text-align:center;width:220px} .ttd .garis{margin-top:64px;border-top:1px solid #111;padding-top:4px}
-  @media print{body{margin:16mm}}
+  :root{ --aksen:#0284c7; --teks:#0f172a; --redup:#64748b; --garis:#e2e8f0; }
+  *{ box-sizing:border-box; }
+  body{
+    font-family: Arial, Helvetica, sans-serif; color:var(--teks); margin:0;
+    background:#eef2f7; padding:28px 14px;
+  }
+  .lembar{
+    max-width:760px; margin:0 auto; background:#fff; border-radius:16px;
+    box-shadow:0 10px 30px rgba(15,23,42,.08); overflow:hidden; position:relative;
+  }
+  .pita{ height:8px; background:linear-gradient(90deg,var(--aksen),#7c3aed); }
+  .kop{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:26px 32px 18px; border-bottom:1px solid var(--garis);
+  }
+  .kop .sekolah{ display:flex; align-items:center; gap:14px; min-width:0; }
+  .kop img{ width:52px; height:52px; object-fit:contain; border-radius:10px; background:#f1f5f9; }
+  .kop h1{ margin:0; font-size:17px; letter-spacing:.2px; }
+  .kop p{ margin:3px 0 0; font-size:11.5px; color:var(--redup); line-height:1.5; }
+  .kop .judul{ text-align:right; }
+  .kop .judul .label{
+    font-size:11px; letter-spacing:2.5px; color:var(--redup); text-transform:uppercase;
+  }
+  .kop .judul h2{ margin:2px 0 0; font-size:22px; color:var(--aksen); }
+  .kop .judul .nomor{ margin-top:4px; font-size:12px; color:var(--redup); font-family:monospace; }
+  .status{
+    display:inline-block; margin:18px 32px 0; padding:4px 14px; border-radius:999px;
+    font-size:11.5px; font-weight:bold; color:#fff; background:${statusWarna};
+  }
+  .isi{ padding:10px 32px 28px; }
+  .baris{
+    display:flex; gap:24px; padding:13px 0; border-bottom:1px dashed var(--garis);
+  }
+  .baris .kol{ flex:1; min-width:0; }
+  .baris .l{ font-size:10.5px; letter-spacing:.5px; text-transform:uppercase; color:var(--redup); margin-bottom:3px; }
+  .baris .v{ font-size:13.5px; font-weight:600; word-break:break-word; }
+  .jumlah{
+    margin:22px 0 6px; padding:18px 22px; border-radius:12px;
+    background:linear-gradient(135deg, #0284c7, #0369a1); color:#fff;
+  }
+  .jumlah .l{ font-size:11px; letter-spacing:1px; opacity:.85; text-transform:uppercase; }
+  .jumlah .v{ font-size:26px; font-weight:800; margin-top:4px; }
+  .terbilang{ font-size:12px; color:var(--redup); font-style:italic; margin:8px 2px 0; }
+  .ringkas{
+    margin-top:20px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px;
+  }
+  .ringkas .kotak{ background:#f8fafc; border:1px solid var(--garis); border-radius:10px; padding:12px 14px; }
+  .ringkas .kotak .l{ font-size:10.5px; color:var(--redup); text-transform:uppercase; letter-spacing:.5px; }
+  .ringkas .kotak .v{ font-size:14px; font-weight:700; margin-top:3px; }
+  .footer{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    margin-top:34px; padding-top:14px; border-top:1px solid var(--garis);
+  }
+  .footer .catatan{ font-size:11px; color:var(--redup); max-width:380px; line-height:1.6; }
+  .footer .ttd{ text-align:center; width:200px; font-size:12px; }
+  .footer .ttd .garis{ margin-top:56px; border-top:1px solid #111; padding-top:4px; }
+  .cap{
+    position:absolute; right:40px; top:150px; width:108px; height:108px; opacity:.1;
+    border:4px solid var(--aksen); border-radius:50%; transform:rotate(-18deg);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    font-size:11px; font-weight:bold; color:var(--aksen); line-height:1.3; letter-spacing:1px;
+  }
+  @media print{
+    body{ background:#fff; padding:0; } .lembar{ box-shadow:none; border-radius:0; max-width:100%; }
+  }
 </style></head><body>
-<div class="kop"><h1>${esc(k.nama_sekolah || "Sekolah")}</h1></div>
-<h2>KUITANSI PEMBAYARAN</h2>
-<div class="no">No. ${esc(k.nomor_kuitansi)}</div>
-<table>
-  <tr><td class="l">Telah diterima dari</td><td>: ${esc(k.nama_siswa)} (NIS ${esc(k.nis)})</td></tr>
-  <tr><td class="l">Kelas</td><td>: ${esc(k.nama_kelas || "-")}</td></tr>
-  <tr><td class="l">Untuk pembayaran</td><td>: ${esc(k.nama_jenis)} (${esc(k.nama_tahun)})</td></tr>
-  <tr><td class="l">Tanggal bayar</td><td>: ${esc(formatTanggal(k.tanggal_bayar))}</td></tr>
-  <tr><td class="l">Metode</td><td>: ${esc(k.metode)}</td></tr>
-  ${k.keterangan ? `<tr><td class="l">Keterangan</td><td>: ${esc(k.keterangan)}</td></tr>` : ""}
-</table>
-<div class="jumlah">Jumlah dibayar: ${esc(rupiah(k.jumlah))}</div>
-<table>
-  <tr><td class="l">Total tagihan</td><td>: ${esc(rupiah(k.total_tagihan))}</td></tr>
-  <tr><td class="l">Terbayar sampai kuitansi ini</td><td>: ${esc(rupiah(k.terbayar))}</td></tr>
-  <tr><td class="l">Sisa tagihan</td><td>: ${esc(rupiah(k.sisa))} (${esc(statusLabel)})</td></tr>
-</table>
-<div class="ttd"><div>Petugas<div class="garis">${esc(k.petugas || "")}</div></div></div>
+<div class="lembar">
+  <div class="pita"></div>
+  ${lunas ? '<div class="cap">LUNAS<br/>DIBAYAR</div>' : ""}
+  <div class="kop">
+    <div class="sekolah">
+      ${logo ? `<img src="${esc(logo)}" alt="" />` : ""}
+      <div>
+        <h1>${esc(k.nama_sekolah || "Sekolah")}</h1>
+        <p>${[k.alamat_sekolah, k.telp_sekolah, k.email_sekolah].filter(Boolean).map(esc).join(" &nbsp;·&nbsp; ")}</p>
+      </div>
+    </div>
+    <div class="judul">
+      <div class="label">Kuitansi</div>
+      <h2>Pembayaran</h2>
+      <div class="nomor">No. ${esc(k.nomor_kuitansi)}</div>
+    </div>
+  </div>
+
+  <span class="status">${esc(statusLabel.toUpperCase())}</span>
+
+  <div class="isi">
+    <div class="baris">
+      <div class="kol"><div class="l">Telah diterima dari</div><div class="v">${esc(k.nama_siswa)}</div></div>
+      <div class="kol"><div class="l">NIS</div><div class="v">${esc(k.nis)}</div></div>
+      <div class="kol"><div class="l">Kelas</div><div class="v">${esc(k.nama_kelas || "-")}</div></div>
+    </div>
+    <div class="baris">
+      <div class="kol"><div class="l">Untuk pembayaran</div><div class="v">${esc(k.nama_jenis)}</div></div>
+      <div class="kol"><div class="l">Tahun ajaran</div><div class="v">${esc(k.nama_tahun)}</div></div>
+      <div class="kol"><div class="l">Tanggal bayar</div><div class="v">${esc(formatTanggal(k.tanggal_bayar))}</div></div>
+    </div>
+    <div class="baris" style="border-bottom:none">
+      <div class="kol"><div class="l">Metode pembayaran</div><div class="v">${esc(k.metode)}</div></div>
+      <div class="kol" style="flex:2"><div class="l">Keterangan</div><div class="v">${esc(k.keterangan || "-")}</div></div>
+    </div>
+
+    <div class="jumlah">
+      <div class="l">Jumlah dibayar</div>
+      <div class="v">${esc(rupiah(k.jumlah))}</div>
+    </div>
+    <div class="terbilang">${esc(rupiahTerbilang(k.jumlah))}</div>
+
+    <div class="ringkas">
+      <div class="kotak"><div class="l">Total tagihan</div><div class="v">${esc(rupiah(k.total_tagihan))}</div></div>
+      <div class="kotak"><div class="l">Terbayar</div><div class="v">${esc(rupiah(k.terbayar))}</div></div>
+      <div class="kotak"><div class="l">Sisa tagihan</div><div class="v">${esc(rupiah(k.sisa))}</div></div>
+    </div>
+
+    <div class="footer">
+      <div class="catatan">
+        Kuitansi ini dibuat otomatis oleh sistem dan sah tanpa tanda tangan basah.
+        Simpan sebagai bukti pembayaran yang sah.
+      </div>
+      <div class="ttd">
+        Petugas
+        <div class="garis">${esc(k.petugas || "-")}</div>
+      </div>
+    </div>
+  </div>
+</div>
 <script>window.onload=function(){window.print();}</script>
 </body></html>`);
     jendela.document.close();
@@ -290,6 +410,15 @@ function Pembayaran() {
         { tagihan: 0, dibayar: 0, sisa: 0 },
       ),
     [items],
+  );
+
+  const carianTagihan = useTableSearchPagination(
+    items,
+    (i, kata) =>
+      String(i.nis).toLowerCase().includes(kata) ||
+      i.nama_siswa.toLowerCase().includes(kata) ||
+      i.nama_jenis.toLowerCase().includes(kata),
+    10,
   );
 
   const dataExcel = useMemo(
@@ -616,7 +745,14 @@ function Pembayaran() {
                   <button type="button" onClick={bukaTagihan} disabled={jenisList.length === 0} className={btnPrimary}>
                     Buat tagihan
                   </button>
-                  <ExcelExport data={dataExcel} fileName="Data Pembayaran Siswa" />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SearchInput
+                      value={carianTagihan.search}
+                      onChange={carianTagihan.setSearch}
+                      placeholder="Cari NIS, nama, atau jenis..."
+                    />
+                    <ExcelExport data={dataExcel} fileName="Data Pembayaran Siswa" />
+                  </div>
                 </div>
                 {jenisList.length === 0 && (
                   <p className="mb-3 text-sm text-amber-600">
@@ -645,8 +781,11 @@ function Pembayaran() {
                       {!loading && items.length === 0 && (
                         <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">Belum ada tagihan.</td></tr>
                       )}
+                      {!loading && items.length > 0 && carianTagihan.items.length === 0 && (
+                        <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">Tidak ada tagihan yang cocok dengan pencarian.</td></tr>
+                      )}
                       {!loading &&
-                        items.map((i) => {
+                        carianTagihan.items.map((i) => {
                           const [label, warna] = STATUS[i.status] ?? [i.status, "bg-slate-100 text-slate-600"];
                           return (
                             <tr key={i.id} className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200">
@@ -679,6 +818,13 @@ function Pembayaran() {
                         })}
                     </tbody>
                   </table>
+                  <Pager
+                    page={carianTagihan.page}
+                    totalPages={carianTagihan.totalPages}
+                    total={carianTagihan.total}
+                    perPage={carianTagihan.perPage}
+                    onChange={carianTagihan.setPage}
+                  />
                 </div>
               </div>
             </div>

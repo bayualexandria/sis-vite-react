@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import Main from "../../components/Main/Main";
 import api from "../../utils/repositories";
+import { Pager, SearchInput, useTableSearchPagination } from "../../components/table/TableControls";
 
 /* =========================================================
    Pengaturan absensi (khusus admin): jam masuk sekolah dan hari libur
@@ -118,6 +119,12 @@ function HariLibur() {
       setSaving(false);
     }
   };
+
+  const carian = useTableSearchPagination(
+    items,
+    (item, kata) => item.keterangan.toLowerCase().includes(kata),
+    10,
+  );
 
   const hapus = async (item) => {
     if (!window.confirm(`Hapus hari libur "${item.keterangan}"?`)) return;
@@ -263,7 +270,12 @@ function HariLibur() {
               <h2 className="text-base font-semibold text-slate-800 dark:text-white">
                 Daftar hari libur {tahun}
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchInput
+                  value={carian.search}
+                  onChange={carian.setSearch}
+                  placeholder="Cari keterangan..."
+                />
                 <button
                   type="button"
                   onClick={() => setTahun((t) => t - 1)}
@@ -309,8 +321,15 @@ function HariLibur() {
                       </td>
                     </tr>
                   )}
+                  {!loading && items.length > 0 && carian.items.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-3 py-8 text-center text-slate-400">
+                        Tidak ada hari libur yang cocok dengan pencarian.
+                      </td>
+                    </tr>
+                  )}
                   {!loading &&
-                    items.map((item) => (
+                    carian.items.map((item) => (
                       <tr
                         key={item.id}
                         className="border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-200"
@@ -335,6 +354,13 @@ function HariLibur() {
                     ))}
                 </tbody>
               </table>
+              <Pager
+                page={carian.page}
+                totalPages={carian.totalPages}
+                total={carian.total}
+                perPage={carian.perPage}
+                onChange={carian.setPage}
+              />
             </div>
           </div>
         </div>

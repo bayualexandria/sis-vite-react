@@ -7,11 +7,14 @@ import ShowDataTrashSiswa from "./trash-data/ShowDataTrashSiswa";
 import ExcelExport from "../../components/laporan/excel/ExcelExport";
 import AddDataSiswa from "./modal/AddDataSiswa";
 import api from "../../utils/repositories";
+import Swal from "sweetalert2";
 
 function Siswa() {
   const [user, setUser] = useState([]);
   const [pending, setPending] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusSiswaList, setStatusSiswaList] = useState([]);
+  const [statusMenyimpan, setStatusMenyimpan] = useState(null);
 
   // ============================================================
   // DARK MODE
@@ -181,6 +184,80 @@ function Siswa() {
       setPending(false);
     }
   }, []);
+
+  // ============================================================
+  // DAFTAR STATUS SISWA
+  // ============================================================
+  useEffect(() => {
+    let batal = false;
+    api
+      .get("status-siswa")
+      .then((res) => {
+        if (!batal) setStatusSiswaList(res.data?.data ?? []);
+      })
+      .catch(() => {
+        if (!batal) setStatusSiswaList([]);
+      });
+    return () => {
+      batal = true;
+    };
+  }, []);
+
+  const ubahStatusSiswa = async (row, statusSiswaId) => {
+    const statusLama = row.status_siswa_id ?? null;
+    if (String(statusLama ?? "") === String(statusSiswaId)) return;
+
+    const namaStatus =
+      statusSiswaList.find((s) => String(s.id) === String(statusSiswaId))
+        ?.nama_status ?? "";
+
+    const konfirmasi = await Swal.fire({
+      icon: "warning",
+      title: `Ubah status menjadi "${namaStatus}"?`,
+      text: "Status Tidak Aktif, Lulus, Dikeluarkan, atau Pindah akan menonaktifkan siswa dari kelasnya saat ini.",
+      showCancelButton: true,
+      confirmButtonText: "Ya, ubah",
+      cancelButtonText: "Batal",
+    });
+    if (!konfirmasi.isConfirmed) return;
+
+    setStatusMenyimpan(row.nis);
+    setUser((prev) =>
+      prev.map((item) =>
+        item.nis === row.nis
+          ? { ...item, status_siswa_id: statusSiswaId, status_siswa_name: namaStatus }
+          : item,
+      ),
+    );
+    try {
+      const res = await api.patch(`siswa/${row.nis}/status`, {
+        status_siswa_id: Number(statusSiswaId),
+      });
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: res.data?.message ?? "Status siswa diperbarui",
+        showConfirmButton: false,
+        timer: 2500,
+      });
+    } catch (error) {
+      setUser((prev) =>
+        prev.map((item) =>
+          item.nis === row.nis
+            ? { ...item, status_siswa_id: statusLama }
+            : item,
+        ),
+      );
+      Swal.fire({
+        icon: "error",
+        title: "Gagal mengubah status",
+        text: error?.response?.data?.message ?? "Terjadi kesalahan, silakan coba lagi.",
+      });
+    } finally {
+      setStatusMenyimpan(null);
+    }
+  };
 
   // ============================================================
   // LOAD DATA
@@ -360,6 +437,26 @@ function Siswa() {
       },
 
       {
+        name: "Status Siswa",
+        width: "170px",
+        cell: (row) => (
+          <select
+            value={row?.status_siswa_id ?? ""}
+            disabled={statusMenyimpan === row?.nis}
+            onChange={(e) => ubahStatusSiswa(row, e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-700 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-200 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          >
+            {!row?.status_siswa_id && <option value="">- Pilih -</option>}
+            {statusSiswaList.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.nama_status}
+              </option>
+            ))}
+          </select>
+        ),
+      },
+
+      {
         name: "Aksi",
 
         cell: (row) => (
@@ -401,7 +498,7 @@ function Siswa() {
         button: true,
       },
     ],
-    [],
+    [statusSiswaList, statusMenyimpan],
   );
 
   // ============================================================
