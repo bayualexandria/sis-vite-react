@@ -30,6 +30,7 @@ function LoginViaSocialMedia({ tipe = "admin" }) {
   const [user, setuser] = useState(false);
 
   const onSuccess = async (credentialResponse) => {
+    console.log("response", credentialResponse);
     try {
       // Server memverifikasi ID token Google sendiri; email/id tidak dikirim dari klien.
       let response = await api
@@ -58,6 +59,7 @@ function LoginViaSocialMedia({ tipe = "admin" }) {
         return response;
       }, 900);
     } catch (error) {
+      console.log("error social", error);
       const pesan = error?.response?.data?.message;
       if (pesan) {
         return templateModal.fire({
@@ -66,7 +68,6 @@ function LoginViaSocialMedia({ tipe = "admin" }) {
         });
       }
       console.error("Error during login:", error);
-      console.log("error social", "error");
 
       // Handle error appropriately, e.g., show a notification or redirect
     }
@@ -78,7 +79,7 @@ function LoginViaSocialMedia({ tipe = "admin" }) {
       {user && <Navigate to="/home" replace={true} />}
       <div className="flex flex-col items-center justify-center">
         <GoogleOAuthProvider
-          clientId="204787363979-snbgjdrfk5fe01pmv980rk794or1057l.apps.googleusercontent.com"
+          clientId="204787363979-fhhfn04ib0sbbl6pfls7v5it4df33atb.apps.googleusercontent.com"
           buttonText=""
         >
           {loading ? (
